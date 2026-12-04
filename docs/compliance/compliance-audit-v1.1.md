@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 4) | OD-Q33 frozen. Connector/trim ambiguity recorded as open issue OI-C12; A-18 explicitly unresolved and shown to conflict with OD-Q33 (anchored PRIMARY lines bypass the one-per-Zone count). No code change. |
 | 1.1 (rev. 3) | OD-Q33 extended to BOM validation: one PRIMARY BOM line per Zone (counted by lines, not `skuId`); quantity may exceed 1. 8 BOM regression cases plus 2 end-to-end checks. Backend suite 146 tests. |
 | 1.1 (rev. 2) | OD-Q33 clarification: one Primary **placement** per Zone, even for the same `skuId`. 8 regression cases added. Backend suite 137 tests. |
 | 1.1 | Re-audit after C-01 to C-08 and OD-Q33 (Q-33 closed). Rows changed by the corrections cite their regression tests. Test evidence: `test-evidence-v1.1.md`. Decision register: `docs/decisions/engineering-decisions.md`. |
@@ -96,7 +97,7 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | ID | Item | Status | Blocked by |
 |---|---|---|---|
 | F-05 | CPD-06 / AC-24: control parameters gate workflow | FAIL | G3 (C-11) |
-| F-06 | BR-96a / AC-35: connector and trim anchors | FAIL | Q-13 / G2 (C-12) |
+| F-06 | BR-96a / AC-35: connector and trim anchors; anchored PRIMARY lines bypass the OD-Q33 one-per-Zone count (OI-C12) | FAIL | Owner decision on OI-C12; Q-13 / G2 (C-12) |
 | F-07 | Project 3D and Design 3D share one component; no environment owns its own state | FAIL (2 rows) | Scope decision (C-10) |
 | F-11 | L3 §16 development gate | FAIL | Historical; cannot be undone |
 | N-01 | TR-30 data-level permissions | NOT IMPLEMENTED | Rule from G2 or the owner (C-09) |
@@ -300,11 +301,11 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | BR-91 | Max 3 Primary SKUs per Layout | At most 3 **distinct** Primary `skuId`s per Layout (OD-Q33), enforced at placement, publication, project configuration and BOM validation. Tested. | **PASS** |
 | BR-92 | Primary reuse across Zones | Permitted (OD-Q33, closed). Tested: `levelA_reuseOfAPrimarySkuAcrossZonesIsPermitted`, integration (Z2 reuses Z1's Primary). | **PASS** |
 | Q-33a / OD-Q33 | Every Zone holds exactly one Primary; no empty Zone in a published design | `PlacementRules.completeness` at publication (level B); `ActualPlacementRules` (level C). Tested: integration test blocks publication with an OPTION-only Zone and an empty Zone. | **PASS** |
-| BR-93 | PRIMARY; connectors and trims are child BOM items | Modelled as PRIMARY-classified lines anchored to the owning Primary and excluded from the BR-90/91 counts (A-18) | **REQUIRES APPROVAL** |
+| BR-93 | PRIMARY; connectors and trims are child BOM items | Modelled as PRIMARY lines anchored to the owning Primary and excluded from the OD-Q33 counts (A-18, unresolved). Conflict with OD-Q33 recorded as OI-C12. | **REQUIRES APPROVAL** |
 | BR-94 | OPTION includes lighting and the ST-PVC-BASE-10 / ST-PVC-BACK-05 sheets | Dev sample data uses `ST-PVC-BASE-10` and `ST-PVC-BACK-05` as OPTION (C-05). Tested. | **PASS** |
 | BR-95 | ADD-ON requires PRIMARY; independent of OPTION | `BomValidator.checkCombination` | **PASS** |
 | BR-96 | PrimaryAnchorID = line → owning Primary | `primary_anchor_line_no`; `BomValidator` anchor checks | **PASS** |
-| BR-96a | Connectors, trims and OPTION carry the anchor | OPTION enforced (`ANCHOR_REQUIRED`). Connectors and trims are not identifiable, so not enforced (F-06). | **FAIL** |
+| BR-96a | Connectors, trims and OPTION carry the anchor | OPTION enforced (`ANCHOR_REQUIRED`). Connectors and trims cannot be identified, so their anchor is not enforced (F-06). Open issue **OI-C12**: any anchored PRIMARY line is excluded from the OD-Q33 counts, which lets a second panel line bypass one-per-Zone. | **FAIL** |
 | BR-96b | Independent ADD-ON not forced to anchor | No anchor required for ADD_ON. Unit test. | **PASS** |
 | BR-96c | Anchor is not a SKU, BOM or geometric identity | Line number within the same BOM | **PASS** |
 | BR-97 | Installation Products are not a 4th class | `installation_product` flag; classification null. Unit test. | **PASS** |
@@ -616,7 +617,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | A-15 | "Copy Reference BOM" pre-fills Actual BOM quantities on Consultant request | §6.5 | `ProjectService.copyReferenceBom` |
 | A-16 | ~~Configurable BR-91 counting basis~~ **Closed by OD-Q33**: 3 distinct `skuId`s, reuse permitted. Configuration removed. | — | — |
 | A-17 | ~~A Zone may have no Primary~~ **Closed by OD-Q33**: every Zone holds exactly one Primary. | — | — |
-| A-18 | Connectors and trims modelled as PRIMARY-classified anchored lines, excluded from Primary counts | BR-93, BR-96a | `BomValidator` |
+| A-18 | Connectors and trims modelled as PRIMARY-classified lines anchored to the owning Primary and excluded from the OD-Q33 counts. **UNRESOLVED, conflicts with OD-Q33** (see OI-C12 in the decision register). | BR-93, BR-96a, C-12 | `BomValidator.checkPrimaryCounts` |
 | A-19 | Placeholder CPD with 11 invented parameters (no derivation formula since C-04). Not the production parameter contract. | G3 | `cpd-v1.0.json` |
 | A-20 | Illustrative sample catalogue (`db/sampledata`, dev profile only). OPTION sheets use the owner-named ids (C-05). The other SKUs are not Product Truth. | — | `V100__product_sample_data.sql` |
 | A-21 | ID formats `DSN-%05d`, `PRJ-%05d`, `TPS-yyyyMMdd-%05d`, `PROT-{cfg}-{epochMillis}` | Not specified | services |

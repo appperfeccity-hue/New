@@ -36,6 +36,26 @@ Each default is isolated in one place, so it can be replaced when the decision i
 
 ### OD-Q33: Primary SKU rules (APPROVED and CLOSED, 2026-12-04)
 
+> **Status: FROZEN (2026-12-04).** OD-Q33, its placement clarification and its BOM extension are binding. They change
+> only by a new owner decision. No other rule, assumption or open item may be used to create an exception to them.
+
+Binding summary:
+
+| Rule | Decision |
+|---|---|
+| Primary placements per Zone | Maximum 1 |
+| Primary BOM lines per Zone | Maximum 1 |
+| Same SKU reused across Zones | Allowed |
+| Primary BOM quantity | Greater than 1 permitted |
+| Distinct Primary SKUs per Layout | Maximum 3 |
+| OPTION | Must anchor to owning Primary |
+| ADD-ON | Independent |
+| Zone completeness | Design/Project validation, not BOM validation |
+
+**Known conflict with open assumption A-18.** See *Open issue OI-C12* below. The code currently excludes every
+PRIMARY line that carries a PrimaryAnchorID from the one-per-Zone and three-per-Layout counts. Until C-12 is
+decided, this is an **unresolved developer assumption, not an approved exception** to OD-Q33.
+
 Decided by the owner. Closes **Q-33a**, **Q-33b** and **BR-92**. This replaces the earlier developer defaults A-16
 and A-17, and removes the configurable counting basis (`wallcraft.rules.layout-primary-count-basis`).
 
@@ -131,6 +151,62 @@ Regression tests (all passing):
 | 6 | OPTION lines anchored to the Primary (owner's Z1 example) | PASS | `case6…` |
 | 7 | ADD-ON lines remain independent | PASS | `case7…` |
 | 8 | More than three distinct Primary SKUs per Layout | FAIL | `case8…` |
+
+---
+
+## Open issue OI-C12: connector and trim representation (BR-93, BR-96a, AC-35) (OPEN)
+
+**Status: OPEN, owner decision required.** Developer assumption **A-18 stays unresolved.** No implementation change is
+made until the owner decides.
+
+### Governing text (L3 v1.4)
+
+- **BR-93 (PRIMARY):** "Primary wall-panel product. Connectors and trims are associated **child BOM items** of the
+  Primary (a BOM relationship, not a geometric one)."
+- **BR-96 / BR-96a:** PrimaryAnchorID links a BOM line to its owning Primary. It applies to "relevant connectors, trims
+  and optional (OPTION) products."
+- **BR-96b:** an independent ADD-ON line must not be forced to carry a PrimaryAnchorID.
+- **AC-35:** a connector, trim or OPTION line carries the PrimaryAnchorID of its owning Primary.
+- **Glossary:** "PRIMARY: BOM classification for the primary wall-panel product; connectors and trims are its
+  associated child BOM items."
+- **OD-Q33 (owner, binding):** one PRIMARY BOM line per Zone.
+
+The sources say connectors and trims are **children of** the Primary. They do not say **which classification** a
+connector or trim line carries, or whether such a line counts as a "PRIMARY BOM line" under OD-Q33.
+
+### Current implementation (developer assumption A-18, as built)
+
+| Aspect | Current behaviour | Where |
+|---|---|---|
+| Classification of connector/trim SKUs | Sample SKUs `ACC-CONN-C10-STD` and `ACC-TRIM-T10-BLK` are permitted **PRIMARY** | `V100__product_sample_data.sql` |
+| Owning Primary vs child | A PRIMARY line **without** a PrimaryAnchorID is an owning Primary. A PRIMARY line **with** one is treated as a child. | `BomValidator.checkPrimaryCounts` |
+| OD-Q33 counts | Anchored PRIMARY lines are **excluded** from the one-per-Zone and three-distinct-per-Layout counts | `BomValidator.checkPrimaryCounts` |
+| Anchor target | Must be an owning (unanchored) PRIMARY line in the same BOM | `BomValidator` (`ANCHOR_*`) |
+| Identifying a connector or trim | **Not possible.** Product Truth has no attribute that marks a SKU as a connector or trim. | — (Q-13 / G2) |
+| BR-96a enforcement for connectors/trims | Not enforced: an unanchored connector/trim line is accepted as an owning Primary (F-06) | — |
+| Regression test fixing this behaviour | `BomValidatorTest.anchoredPrimaryChildItemsDoNotCountAsOwningPrimaries`. It is kept unchanged and is **not** evidence of an approved rule. | test |
+
+### Consequence that must be decided, not hidden
+
+Because the validator cannot tell a connector or trim from a panel, **any** PRIMARY line can avoid the OD-Q33
+one-per-Zone count by carrying a PrimaryAnchorID. For example, a second panel line `PANEL-B` anchored to `PANEL-A` in
+the same Zone is accepted today. This is an exception to OD-Q33 created by A-18. It is recorded here and in the
+audit (F-06, A-18) so that it is not silent. **It is not corrected yet, by instruction.**
+
+### Questions for the owner (C-12)
+
+1. **Classification.** Which classification does a connector or trim BOM line carry: PRIMARY (as a child), or
+   something else? A new class would conflict with BR-97 and the three-class model, so the sources point to PRIMARY.
+2. **Counting under OD-Q33.** If connector/trim lines are PRIMARY, does "one PRIMARY BOM line per Zone" count only the
+   owning panel line, or all PRIMARY lines?
+3. **Identification.** How does Product Truth mark a SKU as a connector or trim, so validation can tell it from a
+   panel? Examples: a Product Truth attribute defined in G2/Q-13, a category, or a rule in G3. Without this, neither
+   BR-96a nor a safe OD-Q33 exemption can be enforced.
+4. **Anchoring.** Must every connector/trim line carry a PrimaryAnchorID (AC-35), and must it anchor to the owning
+   Primary **in the same Zone**?
+
+Until these are answered: OD-Q33 stays as decided; A-18, BR-96a, AC-35 and C-12 stay OPEN; the two-BOM architecture
+is unchanged.
 
 ---
 
