@@ -1,0 +1,13 @@
+{
+  "name": "wallcraft-os",
+  "private": true,
+  "workspaces": [
+    "babylon/babylon-core",
+    "frontend"
+  ],
+  "scripts": {
+    "build": "npm run build -w @wallcraft/babylon-core && npm run build -w @wallcraft/frontend",
+    "test": "npm test -w @wallcraft/babylon-core && npm test -w @wallcraft/frontend",
+    "dev": "npm run dev -w @wallcraft/frontend"
+  }
+}

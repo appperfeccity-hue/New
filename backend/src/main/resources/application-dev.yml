@@ -1,0 +1,10 @@
+# Local development profile: loads sample Product Truth and creates one user per role.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/sampledata
+wallcraft:
+  security:
+    bootstrap-users:
+      - { username: admin, password: admin, display-name: "Product Admin", role: ADMIN }
+      - { username: designer, password: designer, display-name: "Design User", role: DESIGNER }
+      - { username: consultant, password: consultant, display-name: "Site Consultant", role: CONSULTANT }

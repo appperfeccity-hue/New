@@ -1,0 +1,15 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.perfeccity.wallcraft.project`
+|Spring components
+|_Services_
+
+* `c.p.w.p.api.ProjectQueryApi` (via `c.p.w.p.internal.service.ProjectQueryService`)
+|Bean references
+|* `c.p.w.b.api.BomCalculationApi` (in BOM Calculation (shared capability)) -- Deterministic BOM operations. Results return to the caller; neither BOM is mutated (S2 §22).
+* `c.p.w.t.api.TpsGenerationApi` (in TPS Generation (shared capability)) -- TPS capability operations, invoked only by the Project module.
+* `c.p.w.p.api.ProductQueryApi` (in Product (Admin · Product Truth)) -- Read-only Product Truth API. Allowed: `productQueryApi.getProduct(skuId)`. There is no write operation here: no consumer can create or change a SKU or its permitted classification (DR-10, AC-02, AC-38).
+* `c.p.w.d.api.PublishedDesignApi` (in Design (Designer · Design Truth)) -- Read-only access to published Design Templates (BR-42). Unpublished or draft designs are never returned.
+* `c.p.w.d.api.ReferenceBomApi` (in Design (Designer · Design Truth)) -- Read-only access to the Designer-owned Reference BOM of a published design (§5.4).
+|===

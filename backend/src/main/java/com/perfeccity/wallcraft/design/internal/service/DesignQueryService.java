@@ -1,0 +1,146 @@
+package com.perfeccity.wallcraft.design.internal.service;
+
+import com.perfeccity.wallcraft.design.api.DesignReference;
+import com.perfeccity.wallcraft.design.api.PublishedDesignApi;
+import com.perfeccity.wallcraft.design.api.ReferenceBomApi;
+import com.perfeccity.wallcraft.design.internal.layout.Layout;
+import com.perfeccity.wallcraft.design.internal.persistence.DesignTemplateRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.LayoutRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.PlacementRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.ReferenceBomLineRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.ZoneRepository;
+import com.perfeccity.wallcraft.design.internal.placement.Placement;
+import com.perfeccity.wallcraft.design.internal.template.DesignStatus;
+import com.perfeccity.wallcraft.design.internal.template.DesignTemplate;
+import com.perfeccity.wallcraft.design.internal.zone.Zone;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+/**
+ * Read side of Design Truth. Implements the published Design API (Consultant consumption) and the Designer
+ * workspace read models. Returns immutable DTOs only (TR-51, TR-52).
+ */
+@Service
+@Transactional(readOnly = true)
+public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
+
+    private final DesignTemplateRepository designs;
+    private final LayoutRepository layouts;
+    private final ZoneRepository zones;
+    private final PlacementRepository placements;
+    private final ReferenceBomLineRepository bomLines;
+    private final DesignService designService;
+
+    public DesignQueryService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
+                              PlacementRepository placements, ReferenceBomLineRepository bomLines,
+                              DesignService designService) {
+        this.designs = designs;
+        this.layouts = layouts;
+        this.zones = zones;
+        this.placements = placements;
+        this.bomLines = bomLines;
+        this.designService = designService;
+    }
+
+    // ------------------------------------------------------------------ published Design API
+
+    @Override
+    public List<DesignReference> listPublished() {
+        return designs.findByStatusOrderByPublishedAtDesc(DesignStatus.PUBLISHED).stream().map(this::reference).toList();
+    }
+
+    @Override
+    public Optional<PublishedDesign> getPublished(String designId) {
+        return designs.findById(designId)
+                .filter(d -> d.getStatus() == DesignStatus.PUBLISHED)
+                .map(d -> {
+                    Structure s = structure(d.getDesignId());
+                    List<LayoutView> views = s.layouts().stream().map(l -> new LayoutView(l.getLayoutId(), l.getLabel(),
+                            l.getWidthMm(), l.getHeightMm(), s.zonesOf(l).stream().map(z -> new ZoneView(z.getZoneId(),
+                                    z.getLabel(), z.getFaceIndex(), z.getAreaMm2(),
+                                    z.getPolygon().stream().map(p -> new double[]{p.get(0), p.get(1)}).toList(),
+                                    s.placementsOf(z).stream().map(p -> new PlacementView(p.getPlacementId(),
+                                            p.getSkuId(), p.getClassification(), p.getXMm(), p.getYMm(), p.getNotes()))
+                                            .toList())).toList())).toList();
+                    return new PublishedDesign(reference(d), d.getDescription(), views);
+                });
+    }
+
+    @Override
+    public List<ReferenceBomLineView> getReferenceBom(String designId) {
+        return designs.findById(designId)
+                .filter(d -> d.getStatus() == DesignStatus.PUBLISHED)
+                .map(d -> bomLines.findByDesignIdOrderByLineNo(designId).stream()
+                        .map(l -> new ReferenceBomLineView(l.getLineNo(), l.getLayoutId(), l.getZoneId(), l.getSkuId(),
+                                l.getClassification(), l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(),
+                                l.getNotes()))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    // ------------------------------------------------------------------ Designer workspace
+
+    public List<DesignViews.DesignSummary> listAll() {
+        return designs.findAllByOrderByUpdatedAtDesc().stream().map(d -> {
+            List<Layout> ls = layouts.findByDesignIdOrderByPosition(d.getDesignId());
+            int zoneCount = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(
+                    ls.stream().map(Layout::getLayoutId).toList()).size();
+            return new DesignViews.DesignSummary(d.getDesignId(), d.getName(), d.getWallType().name(),
+                    d.getStatus().name(), d.getPublicationReference(), d.getPublishedAt(), d.getUpdatedAt(), ls.size(),
+                    zoneCount);
+        }).toList();
+    }
+
+    public DesignViews.DesignDetail detail(String designId) {
+        DesignTemplate d = designService.get(designId);
+        Structure s = structure(designId);
+        List<DesignViews.LayoutDetail> layoutDetails = s.layouts().stream().map(l -> new DesignViews.LayoutDetail(
+                l.getLayoutId(), l.getLabel(), l.getWidthMm(), l.getHeightMm(), l.getGeometryStatus(),
+                l.getDxfFileName(), l.getGeometryInput(), l.getGeometryStats(), l.getGeometryWarnings(),
+                l.getGeometryProcessedAt(),
+                s.zonesOf(l).stream().map(z -> new DesignViews.ZoneDetail(z.getZoneId(), z.getLabel(), z.getFaceIndex(),
+                        z.getAreaMm2(), z.getCentroidX(), z.getCentroidY(), z.getPolygon(), z.getAdjacentFaces(),
+                        s.placementsOf(z).stream().map(DesignQueryService::placement).toList())).toList())).toList();
+        List<DesignViews.BomLine> lines = bomLines.findByDesignIdOrderByLineNo(designId).stream()
+                .map(l -> new DesignViews.BomLine(l.getLineNo(), l.getLayoutId(), l.getZoneId(), l.getSkuId(),
+                        l.getClassification(), l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(), l.getNotes()))
+                .toList();
+        List<String> blockers = d.getStatus() == DesignStatus.PUBLISHED ? List.of() : designService.publicationBlockers(d);
+        return new DesignViews.DesignDetail(d.getDesignId(), d.getName(), d.getDescription(), d.getWallType().name(),
+                d.getStatus().name(), d.getPublicationReference(), d.getPublicationCount(), d.getPublishedAt(),
+                d.getUpdatedAt(), layoutDetails, lines, blockers);
+    }
+
+    static DesignViews.PlacementDetail placement(Placement p) {
+        return new DesignViews.PlacementDetail(p.getPlacementId(), p.getZoneId(), p.getSkuId(), p.getClassification(),
+                p.getXMm(), p.getYMm(), p.getNotes());
+    }
+
+    private DesignReference reference(DesignTemplate d) {
+        return new DesignReference(d.getDesignId(), d.getName(), d.getWallType().name(), d.getStatus().name(),
+                d.getPublicationReference(), d.getPublishedAt());
+    }
+
+    private record Structure(List<Layout> layouts, Map<Long, List<Zone>> zones, Map<Long, List<Placement>> placements) {
+        List<Zone> zonesOf(Layout l) {
+            return zones.getOrDefault(l.getLayoutId(), List.of());
+        }
+
+        List<Placement> placementsOf(Zone z) {
+            return placements.getOrDefault(z.getZoneId(), List.of());
+        }
+    }
+
+    private Structure structure(String designId) {
+        List<Layout> ls = layouts.findByDesignIdOrderByPosition(designId);
+        List<Zone> zs = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(ls.stream().map(Layout::getLayoutId).toList());
+        List<Placement> ps = placements.findByZoneIdInOrderByPlacementId(zs.stream().map(Zone::getZoneId).toList());
+        return new Structure(ls, zs.stream().collect(Collectors.groupingBy(Zone::getLayoutId)),
+                ps.stream().collect(Collectors.groupingBy(Placement::getZoneId)));
+    }
+}

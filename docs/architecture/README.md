@@ -1,0 +1,66 @@
+# Architecture
+
+WallCraft OS is a **contract-driven modular monolith**. It is one Spring Boot application made of seven Spring Modulith application modules. Modules talk to each other only through their `api` named interfaces. Spring Modulith verifies the dependency graph on every build (`ArchitectureTest`).
+
+```
+                    ┌──────────────┐
+                    │   project    │  Project Truth (Consultant)
+                    └─┬──┬──┬──┬───┘
+         ┌────────────┘  │  │  └──────────────┐
+         ▼               ▼  ▼                 ▼
+   ┌──────────┐   ┌────────────┐   ┌────────────────┐   ┌─────┐
+   │  design  │──▶│  product   │   │ bomcalculation │   │ tps │
+   └────┬─────┘   └─────┬──────┘   └───────┬────────┘   └──┬──┘
+        │  ─────────────┼──────────────────┘               │
+        ▼               ▼                                  ▼
+   ┌──────────────────────────────────────────────────────────┐
+   │ infrastructure (object storage, PDF rendering, web/obs)  │
+   └──────────────────────────────────────────────────────────┘
+   security — standalone (authentication, URL access matrix)
+```
+
+| Module | Owns | Allowed dependencies |
+|---|---|---|
+| `product` | SKU master, identity masters, CPD registry, permitted classifications | infrastructure::api |
+| `design` | Design templates, layouts, DCEL geometry, zones, placements, Reference BOM, publication | product, bomcalculation, infrastructure ::api |
+| `project` | Project configuration, site dimensions, finishes, adaptations, Actual BOM lifecycle, TPS association | product, design, bomcalculation, tps, infrastructure ::api |
+| `bomcalculation` | Stateless BOM rule validation, totals, variance | infrastructure::api |
+| `tps` | TPS request validation, PDF assembly and storage | infrastructure::api |
+| `security` | Users, roles, HTTP Basic, access matrix | — |
+| `infrastructure` | Object storage (filesystem / S3), PDF rendering, SPA forwarding, correlation IDs | — |
+
+Each module's internal layout follows the structure specification (`api/`, `internal/<capability>/`, `internal/persistence/`, `internal/service/`, `internal/web/`).
+
+Each module has its own PostgreSQL schema: `product`, `design`, `project`, `tps` and `security`. No foreign key crosses a schema. Cross-module references are plain identifiers, such as `skuId` and `designId`.
+
+## Truth domains and data flow
+
+1. **Product Truth.** Admins create SKUs. A SKU ID is `FAMILY-CATEGORY-PROFILE-VARIANT` and is never reused. Deleting a SKU retires it. Identity attributes are immutable, enforced both in the service and by a database trigger.
+2. **Design Truth.** A Designer sizes each layout and uploads a DXF, then selects the dividing entities. The geometry engine builds a validated DCEL, and its bounded faces become zones (1 to 5 per layout). Placements and the Reference BOM are validated against product data and the BOM rules. Publishing freezes the design and gives it a publication reference `{designId}-P{n}`.
+3. **Project Truth.** A Consultant creates a project from a published design, which snapshots its layouts, zones and placements. The Consultant then:
+   - records site dimensions, variant swaps (same profile only) and adaptations;
+   - takes the Actual BOM through `PREPARED → VALIDATED → APPROVED → PROTECTED`.
+4. **TPS.** Only a protected Actual BOM may be sent to the TPS module. The module renders an immutable PDF that contains no prices, stores it, and records it against the project.
+
+## Geometry engine (design/internal/geometry)
+
+The pipeline is: input primitives → arc approximation → quantization → noding (intersections and collinear overlaps) → planar DCEL → face extraction → validation.
+
+- **Number representation.** Coordinates are integer micrometres. Orientation predicates are exact. Intersections use `BigInteger` with half-up rounding, so a re-run gives byte-identical output (checked with a SHA-256 fingerprint).
+- **Rejected input.** Dangling edges, disconnected components and geometry outside the layout are rejected. Nothing is clipped silently.
+- **Validation checks:**
+  - every half-edge cycle closes;
+  - Euler's formula V − E + F = 2 holds;
+  - the bounded-face areas sum to the layout area within 1 mm²;
+  - each face is a simple polygon with counter-clockwise orientation.
+
+The proposed values for ED-02 to ED-08 are listed in [../decisions/engineering-decisions.md](../decisions/engineering-decisions.md).
+
+## Frontend
+
+- `frontend/` is a React + TypeScript single-page app built with Vite. The backend serves it as static files. `SpaForwardingController` forwards the routes `/admin/**`, `/designer/**`, `/consultant/**` and `/login`.
+- `babylon/babylon-core` (`@wallcraft/babylon-core`) is a stateless Babylon.js library: engine, camera, lighting, materials, assets, geometry and rendering. It holds no business rules.
+  - Its `pure` entry point contains only polygon maths and colours, so the 2D views never load the 3D engine.
+  - The 3D view is code-split and downloaded only when it is opened.
+
+Generated module diagrams are in [modulith/](modulith/). They are regenerated by `ArchitectureTest.writesDocumentation`.

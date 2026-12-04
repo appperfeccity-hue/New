@@ -1,0 +1,7 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.perfeccity.wallcraft.security`
+|Properties
+|* `wallcraft.security.bootstrap-users` -- `java.util.List<com.perfeccity.wallcraft.security.internal.authentication.BootstrapUsersProperties$BootstrapUser>`
+|===

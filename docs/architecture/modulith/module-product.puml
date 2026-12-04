@@ -1,0 +1,19 @@
+@startuml
+set separator none
+title Product (Admin · Product Truth)
+
+top to bottom direction
+
+!include <C4/C4>
+!include <C4/C4_Context>
+!include <C4/C4_Component>
+
+Container_Boundary("PerfeccityWallCraftOS.PerfeccityWallCraftOS_boundary", "Perfeccity WallCraft OS", $tags="") {
+  Component(PerfeccityWallCraftOS.PerfeccityWallCraftOS.Infrastructure, "Infrastructure", $techn="Module", $descr="", $tags="", $link="")
+  Component(PerfeccityWallCraftOS.PerfeccityWallCraftOS.ProductAdminProductTruth, "Product (Admin · Product Truth)", $techn="Module", $descr="", $tags="", $link="")
+}
+
+Rel(PerfeccityWallCraftOS.PerfeccityWallCraftOS.ProductAdminProductTruth, PerfeccityWallCraftOS.PerfeccityWallCraftOS.Infrastructure, "uses", $techn="", $tags="", $link="")
+
+SHOW_LEGEND(true)
+@enduml

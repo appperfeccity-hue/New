@@ -1,0 +1,93 @@
+package com.perfeccity.wallcraft.project.internal.tpsassociation;
+
+import com.perfeccity.wallcraft.product.api.ProductSpecification;
+import com.perfeccity.wallcraft.project.internal.actualbom.ActualBomLine;
+import com.perfeccity.wallcraft.project.internal.adaptations.SiteAdaptation;
+import com.perfeccity.wallcraft.project.internal.configuration.ProjectConfiguration;
+import com.perfeccity.wallcraft.project.internal.dimensions.ProjectLayout;
+import com.perfeccity.wallcraft.project.internal.placement.ProjectPlacement;
+import com.perfeccity.wallcraft.project.internal.source.ProjectZone;
+import com.perfeccity.wallcraft.tps.api.TpsGenerationRequest;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Builds the immutable TPS Generation Request from protected Project Truth (S2 §8.3). Called only after the project
+ * module verified that the Actual BOM is protected (BR-60). Carries no commercial information (BR-63).
+ */
+public final class TpsRequestFactory {
+
+    private TpsRequestFactory() {
+    }
+
+    public static TpsGenerationRequest build(ProjectConfiguration p, List<ProjectLayout> layouts, List<ProjectZone> zones,
+                                             List<ProjectPlacement> placements, List<SiteAdaptation> adaptations,
+                                             List<ActualBomLine> lines, Map<String, ProductSpecification> specs) {
+        Map<Long, String> layoutLabel = layouts.stream()
+                .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
+        Map<Long, String> zoneLabel = zones.stream()
+                .collect(Collectors.toMap(ProjectZone::getSourceZoneId, ProjectZone::getLabel));
+
+        List<TpsGenerationRequest.LayoutSpec> layoutSpecs = layouts.stream().map(l -> new TpsGenerationRequest.LayoutSpec(
+                l.getLabel(), l.getDesignWidthMm(), l.getDesignHeightMm(), l.getActualWidthMm(), l.getActualHeightMm(),
+                zones.stream().filter(z -> z.getSourceLayoutId().equals(l.getSourceLayoutId()))
+                        .map(z -> new TpsGenerationRequest.ZoneSpec(z.getLabel(), z.getAreaMm2(),
+                                z.getPolygon().stream().map(pt -> new double[]{pt.get(0), pt.get(1)}).toList()))
+                        .toList())).toList();
+
+        List<TpsGenerationRequest.PlacementSpec> placementSpecs = placements.stream().map(pl -> {
+            ProductSpecification s = specs.get(pl.getSkuId());
+            return new TpsGenerationRequest.PlacementSpec(layoutLabel.get(pl.getSourceLayoutId()),
+                    zoneLabel.get(pl.getSourceZoneId()), pl.getSkuId(), s == null ? null : s.name(),
+                    pl.getClassification(), s == null ? null : finish(s), pl.getXMm(), pl.getYMm(), pl.getNotes());
+        }).toList();
+
+        List<TpsGenerationRequest.BomLineSpec> bom = lines.stream().map(l -> {
+            ProductSpecification s = specs.get(l.getSkuId());
+            return new TpsGenerationRequest.BomLineSpec(l.getLineNo(), l.getSkuId(), s == null ? null : s.name(),
+                    l.getClassification(), l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(),
+                    l.getSourceLayoutId() == null ? null : layoutLabel.get(l.getSourceLayoutId()),
+                    l.getSourceZoneId() == null ? null : zoneLabel.get(l.getSourceZoneId()), l.getNotes());
+        }).toList();
+
+        List<String> adaptationTexts = adaptations.stream()
+                .map(a -> a.getCategory() + (a.getSourceLayoutId() == null ? "" : " (Layout "
+                        + layoutLabel.get(a.getSourceLayoutId()) + ")") + ": " + a.getDescription())
+                .toList();
+
+        List<TpsGenerationRequest.ProductSpec> products = Stream.concat(
+                        lines.stream().map(ActualBomLine::getSkuId), placements.stream().map(ProjectPlacement::getSkuId))
+                .distinct().sorted().map(specs::get).filter(Objects::nonNull)
+                .map(s -> new TpsGenerationRequest.ProductSpec(s.skuId(), s.name(), dimensions(s), s.material(), finish(s),
+                        s.technicalSpecifications().get("INSTALLATION_METHOD"),
+                        s.technicalSpecifications().entrySet().stream()
+                                .filter(e -> !"INSTALLATION_METHOD".equals(e.getKey()))
+                                .sorted(Map.Entry.comparingByKey())
+                                .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("; "))))
+                .toList();
+
+        return new TpsGenerationRequest(p.getConfigurationDesignId(), p.getName(), p.getSiteName(), p.getSiteAddress(),
+                p.getSourceDesignId(), p.getSourceDesignName(), p.getSourcePublicationReference(), p.getApprovedBy(),
+                p.getApprovedAt(), p.getProtectionReference(), p.getProtectedAt(), layoutSpecs, placementSpecs, bom,
+                adaptationTexts, products);
+    }
+
+    private static String finish(ProductSpecification s) {
+        return Stream.of(s.colourName(), s.finishCode()).filter(Objects::nonNull).collect(Collectors.joining(" / "));
+    }
+
+    private static String dimensions(ProductSpecification s) {
+        Function<BigDecimal, String> f = v -> v == null ? "–" : v.setScale(0, RoundingMode.HALF_UP).toPlainString();
+        if (s.widthMm() == null && s.heightMm() == null && s.thicknessMm() == null) {
+            return "";
+        }
+        return f.apply(s.widthMm()) + " × " + f.apply(s.heightMm()) + " × " + f.apply(s.thicknessMm()) + " mm";
+    }
+}

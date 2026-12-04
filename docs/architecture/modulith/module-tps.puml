@@ -1,0 +1,19 @@
+@startuml
+set separator none
+title TPS Generation (shared capability)
+
+top to bottom direction
+
+!include <C4/C4>
+!include <C4/C4_Context>
+!include <C4/C4_Component>
+
+Container_Boundary("PerfeccityWallCraftOS.PerfeccityWallCraftOS_boundary", "Perfeccity WallCraft OS", $tags="") {
+  Component(PerfeccityWallCraftOS.PerfeccityWallCraftOS.Infrastructure, "Infrastructure", $techn="Module", $descr="", $tags="", $link="")
+  Component(PerfeccityWallCraftOS.PerfeccityWallCraftOS.TPSGenerationsharedcapability, "TPS Generation (shared capability)", $techn="Module", $descr="", $tags="", $link="")
+}
+
+Rel(PerfeccityWallCraftOS.PerfeccityWallCraftOS.TPSGenerationsharedcapability, PerfeccityWallCraftOS.PerfeccityWallCraftOS.Infrastructure, "uses", $techn="", $tags="", $link="")
+
+SHOW_LEGEND(true)
+@enduml

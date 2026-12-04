@@ -1,0 +1,528 @@
+package com.perfeccity.wallcraft.design.internal.service;
+
+import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult;
+import com.perfeccity.wallcraft.design.internal.geometry.GeometryEngine;
+import com.perfeccity.wallcraft.design.internal.geometry.GeometryInput;
+import com.perfeccity.wallcraft.design.internal.geometry.GeometryRejectedException;
+import com.perfeccity.wallcraft.design.internal.geometry.ValidatedGeometry;
+import com.perfeccity.wallcraft.design.internal.geometry.dxf.DxfDocument;
+import com.perfeccity.wallcraft.design.internal.geometry.dxf.DxfParser;
+import com.perfeccity.wallcraft.design.internal.layout.Layout;
+import com.perfeccity.wallcraft.design.internal.persistence.DesignTemplateRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.LayoutRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.PlacementRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.ReferenceBomLineRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.ZoneRepository;
+import com.perfeccity.wallcraft.design.internal.placement.Placement;
+import com.perfeccity.wallcraft.design.internal.placement.PlacementRules;
+import com.perfeccity.wallcraft.design.internal.publication.PublicationPolicy;
+import com.perfeccity.wallcraft.design.internal.referencebom.ReferenceBomLine;
+import com.perfeccity.wallcraft.design.internal.referencebom.ReferenceBomValidation;
+import com.perfeccity.wallcraft.design.internal.skuassociation.SkuAssociationValidator;
+import com.perfeccity.wallcraft.design.internal.template.DesignStatus;
+import com.perfeccity.wallcraft.design.internal.template.DesignTemplate;
+import com.perfeccity.wallcraft.design.internal.template.WallType;
+import com.perfeccity.wallcraft.design.internal.zone.Zone;
+import com.perfeccity.wallcraft.design.internal.zone.ZoneAssociation;
+import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi;
+import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi.StorageOwner;
+import com.perfeccity.wallcraft.product.api.ProductSpecification;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Design Truth business rules (Designer authority). */
+@Service
+@Transactional
+public class DesignService {
+
+    private static final BigDecimal DEFAULT_WIDTH = BigDecimal.valueOf(4000);
+    private static final BigDecimal DEFAULT_HEIGHT = BigDecimal.valueOf(2800);
+
+    private final DesignTemplateRepository designs;
+    private final LayoutRepository layouts;
+    private final ZoneRepository zones;
+    private final PlacementRepository placements;
+    private final ReferenceBomLineRepository bomLines;
+    private final GeometryEngine engine;
+    private final DxfParser dxfParser;
+    private final ObjectStorageApi storage;
+    private final SkuAssociationValidator skuValidator;
+    private final ReferenceBomValidation bomValidation;
+    private final EntityManager em;
+    private final boolean distinctSkuBasis;
+
+    public DesignService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
+                         PlacementRepository placements, ReferenceBomLineRepository bomLines, GeometryEngine engine,
+                         DxfParser dxfParser, ObjectStorageApi storage, SkuAssociationValidator skuValidator,
+                         ReferenceBomValidation bomValidation, EntityManager em,
+                         @Value("${wallcraft.rules.layout-primary-count-basis:DISTINCT_SKU}") String basis) {
+        this.designs = designs;
+        this.layouts = layouts;
+        this.zones = zones;
+        this.placements = placements;
+        this.bomLines = bomLines;
+        this.engine = engine;
+        this.dxfParser = dxfParser;
+        this.storage = storage;
+        this.skuValidator = skuValidator;
+        this.bomValidation = bomValidation;
+        this.em = em;
+        this.distinctSkuBasis = "DISTINCT_SKU".equals(basis);
+    }
+
+    // ------------------------------------------------------------------ template
+
+    public DesignTemplate create(DesignCommands.CreateDesign c) {
+        if (c.name() == null || c.name().isBlank()) {
+            throw DesignProblem.rejected("DESIGN_INVALID", "Design name is required", List.of());
+        }
+        WallType wallType = c.wallType() == null ? WallType.STRAIGHT : c.wallType();
+        String designId = String.format("DSN-%05d", designs.nextDesignNumber());
+        DesignTemplate design = designs.save(new DesignTemplate(designId, c.name().trim(), c.description(), wallType,
+                currentUser()));
+        for (int i = 0; i < wallType.layouts(); i++) {
+            layouts.save(new Layout(designId, String.valueOf((char) ('A' + i)), i, DEFAULT_WIDTH, DEFAULT_HEIGHT));
+        }
+        return design;
+    }
+
+    public DesignTemplate update(String designId, DesignCommands.UpdateDesign c) {
+        DesignTemplate design = editable(designId);
+        if (c.name() == null || c.name().isBlank()) {
+            throw DesignProblem.rejected("DESIGN_INVALID", "Design name is required", List.of());
+        }
+        design.rename(c.name().trim(), c.description());
+        return design;
+    }
+
+    public void delete(String designId) {
+        DesignTemplate design = get(designId);
+        if (design.getPublicationCount() > 0) {
+            // Projects may trace to a publication of this design (sourcePublicationReference must stay resolvable).
+            throw DesignProblem.conflict("DESIGN_WAS_PUBLISHED",
+                    "A design that has been published cannot be deleted; unpublish it instead");
+        }
+        designs.delete(design);
+    }
+
+    // ------------------------------------------------------------------ layout & geometry
+
+    public Layout resize(String designId, long layoutId, DesignCommands.ResizeLayout c) {
+        DesignTemplate design = editable(designId);
+        Layout layout = layout(design, layoutId);
+        if (c.widthMm() == null || c.heightMm() == null || c.widthMm().signum() <= 0 || c.heightMm().signum() <= 0
+                || c.widthMm().compareTo(BigDecimal.valueOf(100_000)) > 0
+                || c.heightMm().compareTo(BigDecimal.valueOf(100_000)) > 0) {
+            throw DesignProblem.rejected("LAYOUT_INVALID", "Layout width and height must be between 0 and 100 000 mm", List.of());
+        }
+        if (c.widthMm().compareTo(layout.getWidthMm()) == 0 && c.heightMm().compareTo(layout.getHeightMm()) == 0) {
+            return layout;
+        }
+        resetGeometry(layout, c.confirmReset());
+        layout.resize(c.widthMm(), c.heightMm());
+        design.touch();
+        return layout;
+    }
+
+    public DxfDocument uploadDxf(String designId, long layoutId, String fileName, byte[] content) {
+        DesignTemplate design = editable(designId);
+        Layout layout = layout(design, layoutId);
+        if (content.length == 0) {
+            throw DesignProblem.rejected("DXF_INVALID", "The DXF file is empty", List.of());
+        }
+        DxfDocument doc = parseDxf(content);
+        String key = "designs/" + designId + "/layouts/" + layout.getLayoutId() + "/source.dxf";
+        storage.put(StorageOwner.DESIGN, key, content, "application/dxf");
+        layout.attachDxf(key, fileName == null ? "source.dxf" : fileName);
+        design.touch();
+        return doc;
+    }
+
+    @Transactional(readOnly = true)
+    public DxfDocument dxf(String designId, long layoutId) {
+        Layout layout = layout(get(designId), layoutId);
+        if (layout.getDxfStorageKey() == null) {
+            return new DxfDocument(GeometryInput.SourceUnit.MILLIMETRES, false, List.of());
+        }
+        byte[] content = storage.get(StorageOwner.DESIGN, layout.getDxfStorageKey())
+                .orElseThrow(() -> DesignProblem.notFound("Stored DXF"));
+        return parseDxf(content);
+    }
+
+    /**
+     * Runs the Geometry Processing Engine on the Layout boundary plus the selected DXF entities, then performs the
+     * Face → Zone association. Atomic: on any rejection nothing is changed (GR-80).
+     */
+    public Layout processGeometry(String designId, long layoutId, DesignCommands.ProcessGeometry c) {
+        DesignTemplate design = editable(designId);
+        Layout layout = layout(design, layoutId);
+
+        List<GeometryInput.Primitive> primitives = List.of();
+        GeometryInput.SourceUnit unit = c.unit() == null ? GeometryInput.SourceUnit.MILLIMETRES : c.unit();
+        if (!c.entityIds().isEmpty()) {
+            if (layout.getDxfStorageKey() == null) {
+                throw DesignProblem.rejected("DXF_REQUIRED", "Upload a DXF before selecting dividing geometry", List.of());
+            }
+            DxfDocument doc = dxf(designId, layoutId);
+            if (c.unit() == null) {
+                unit = doc.unit();
+            }
+            List<String> problems = new ArrayList<>();
+            primitives = DxfParser.select(doc, c.entityIds(), problems);
+            if (!problems.isEmpty()) {
+                throw DesignProblem.rejected("DXF_SELECTION_INVALID", "The selected DXF entities are not valid", problems);
+            }
+        }
+
+        GeometryInput input = new GeometryInput(layout.getWidthMm().doubleValue(), layout.getHeightMm().doubleValue(),
+                unit, c.originX(), c.originY(), primitives);
+        ValidatedGeometry geometry;
+        try {
+            geometry = engine.process(input);
+        } catch (GeometryRejectedException e) {
+            throw DesignProblem.rejected("GEOMETRY_REJECTED",
+                    "The candidate geometry failed validation; nothing was released (GR-80)",
+                    e.errors().stream().map(err -> "Stage " + err.stage() + " · " + err.code() + " · " + err.message()).toList());
+        }
+        List<String> associationViolations = ZoneAssociation.check(geometry);
+        if (!associationViolations.isEmpty()) {
+            throw DesignProblem.rejected("ZONE_ASSOCIATION_REJECTED", "Face-to-Zone association rejected",
+                    associationViolations);
+        }
+
+        resetGeometry(layout, c.confirmReset());
+        List<Zone> created = zones.saveAll(ZoneAssociation.associate(layout.getLayoutId(), geometry));
+        Map<String, Object> inputRecord = new LinkedHashMap<>();
+        inputRecord.put("entityIds", c.entityIds());
+        inputRecord.put("unit", unit.name());
+        inputRecord.put("originX", c.originX());
+        inputRecord.put("originY", c.originY());
+        ValidatedGeometry.Stats s = geometry.stats();
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("vertices", s.vertices());
+        stats.put("edges", s.edges());
+        stats.put("halfEdges", s.halfEdges());
+        stats.put("faces", s.faces());
+        stats.put("boundedFaces", s.boundedFaces());
+        stats.put("eulerCharacteristic", s.eulerCharacteristic());
+        stats.put("layoutAreaMm2", s.layoutAreaMm2());
+        stats.put("boundedFaceAreaMm2", s.boundedFaceAreaMm2());
+        stats.put("inputSegments", s.inputSegments());
+        stats.put("atomicSegments", s.atomicSegments());
+        stats.put("zones", created.size());
+        layout.recordValidatedGeometry(geometry.fingerprint(), inputRecord, stats, geometry.warnings());
+        design.touch();
+        return layout;
+    }
+
+    /** Clearing geometry removes its Zones; their Placements and Zone-level BOM lines go with them. */
+    private void resetGeometry(Layout layout, boolean confirmed) {
+        List<Zone> existing = zones.findByLayoutIdOrderByFaceIndex(layout.getLayoutId());
+        if (existing.isEmpty()) {
+            layout.clearGeometry();
+            return;
+        }
+        List<Long> zoneIds = existing.stream().map(Zone::getZoneId).toList();
+        long dependent = placements.countByZoneIdIn(zoneIds) + bomLines.countByLayoutId(layout.getLayoutId());
+        if (dependent > 0 && !confirmed) {
+            throw DesignProblem.conflict("GEOMETRY_RESET_REQUIRED", "Layout " + layout.getLabel() + " has " + dependent
+                    + " Placement(s) or Reference BOM line(s) that depend on its Zones; confirm the reset to continue");
+        }
+        bomLines.deleteAllForLayout(layout.getLayoutId());
+        em.flush();
+        zones.deleteAll(existing);
+        em.flush();
+        layout.clearGeometry();
+    }
+
+    // ------------------------------------------------------------------ placements
+
+    public Placement addPlacement(String designId, long zoneId, DesignCommands.PlacementCommand c) {
+        DesignTemplate design = editable(designId);
+        Zone zone = zone(design, zoneId);
+        Placement placement = new Placement(zone.getZoneId(), c.skuId(), c.classification(), c.xMm(), c.yMm(), c.notes());
+        validatePlacement(design, placement, null);
+        design.touch();
+        return placements.save(placement);
+    }
+
+    public Placement updatePlacement(String designId, long placementId, DesignCommands.PlacementCommand c) {
+        DesignTemplate design = editable(designId);
+        Placement placement = placement(design, placementId);
+        Placement candidate = new Placement(placement.getZoneId(), c.skuId(), c.classification(), c.xMm(), c.yMm(), c.notes());
+        validatePlacement(design, candidate, placementId);
+        placement.update(c.skuId(), c.classification(), c.xMm(), c.yMm(), c.notes());
+        design.touch();
+        return placement;
+    }
+
+    public void deletePlacement(String designId, long placementId) {
+        DesignTemplate design = editable(designId);
+        placements.delete(placement(design, placementId));
+        design.touch();
+    }
+
+    private void validatePlacement(DesignTemplate design, Placement candidate, Long replacing) {
+        List<String> v = new ArrayList<>();
+        var specs = skuValidator.load(Set.of(Objects.requireNonNullElse(candidate.getSkuId(), "")));
+        if (candidate.getClassification() == null) {
+            v.add("Placement classification is required");
+        } else {
+            skuValidator.check("Placement", candidate.getSkuId(), candidate.getClassification(), specs, v);
+        }
+        Zone zone = zones.findById(candidate.getZoneId()).orElseThrow();
+        if (candidate.getXMm() != null && candidate.getYMm() != null && !insidePolygon(zone,
+                candidate.getXMm().doubleValue(), candidate.getYMm().doubleValue())) {
+            v.add("Placement position must lie inside Zone " + zone.getLabel());
+        }
+        if (v.isEmpty()) {
+            List<PlacementRules.PlacementFact> facts = new ArrayList<>(placementFacts(design, replacing));
+            Layout layout = layouts.findById(zone.getLayoutId()).orElseThrow();
+            facts.add(new PlacementRules.PlacementFact(layout.getLabel(), zone.getLabel(), candidate.getSkuId(),
+                    candidate.getClassification()));
+            v.addAll(PlacementRules.check(facts, distinctSkuBasis));
+        }
+        if (!v.isEmpty()) {
+            throw DesignProblem.rejected("PLACEMENT_INVALID", "The placement violates Design rules", v);
+        }
+    }
+
+    private List<PlacementRules.PlacementFact> placementFacts(DesignTemplate design, Long excluding) {
+        Map<Long, Layout> layoutById = layouts.findByDesignIdOrderByPosition(design.getDesignId()).stream()
+                .collect(Collectors.toMap(Layout::getLayoutId, Function.identity()));
+        Map<Long, Zone> zoneById = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(layoutById.keySet()).stream()
+                .collect(Collectors.toMap(Zone::getZoneId, Function.identity()));
+        return placements.findByZoneIdInOrderByPlacementId(zoneById.keySet()).stream()
+                .filter(p -> !p.getPlacementId().equals(excluding))
+                .map(p -> {
+                    Zone z = zoneById.get(p.getZoneId());
+                    return new PlacementRules.PlacementFact(layoutById.get(z.getLayoutId()).getLabel(), z.getLabel(),
+                            p.getSkuId(), p.getClassification());
+                }).toList();
+    }
+
+    static boolean insidePolygon(Zone zone, double x, double y) {
+        List<List<Double>> poly = zone.getPolygon();
+        boolean inside = false;
+        for (int i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
+            double xi = poly.get(i).get(0), yi = poly.get(i).get(1);
+            double xj = poly.get(j).get(0), yj = poly.get(j).get(1);
+            // On-boundary points count as inside.
+            double cross = (xj - xi) * (y - yi) - (yj - yi) * (x - xi);
+            if (Math.abs(cross) < 1e-6 && Math.min(xi, xj) - 1e-6 <= x && x <= Math.max(xi, xj) + 1e-6
+                    && Math.min(yi, yj) - 1e-6 <= y && y <= Math.max(yi, yj) + 1e-6) {
+                return true;
+            }
+            if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    // ------------------------------------------------------------------ reference BOM
+
+    /** Validates a candidate Reference BOM without saving it. */
+    @Transactional(readOnly = true)
+    public BomCalculationResult previewReferenceBom(String designId, List<DesignCommands.ReferenceBomLineCommand> lines) {
+        DesignTemplate design = get(designId);
+        List<String> structural = new ArrayList<>();
+        List<ReferenceBomValidation.LineInput> inputs = toInputs(design, lines, structural);
+        Map<String, ProductSpecification> specs = skuValidator.load(lines.stream()
+                .map(DesignCommands.ReferenceBomLineCommand::skuId).filter(Objects::nonNull).toList());
+        BomCalculationResult result = bomValidation.calculate(designId, inputs, specs);
+        List<BomCalculationResult.Violation> extra = new ArrayList<>(result.violations());
+        structural.forEach(m -> extra.add(new BomCalculationResult.Violation("STRUCTURE",
+                BomCalculationResult.Level.LINE, null, null, m)));
+        for (DesignCommands.ReferenceBomLineCommand l : lines) {
+            List<String> skuProblems = new ArrayList<>();
+            skuValidator.check("Line " + l.lineNo(), l.skuId(), null, specs, skuProblems);
+            skuProblems.stream().filter(m -> !m.contains("classification is required"))
+                    .forEach(m -> extra.add(new BomCalculationResult.Violation("SKU_REFERENCE",
+                            BomCalculationResult.Level.LINE, null, String.valueOf(l.lineNo()), m)));
+        }
+        return new BomCalculationResult(result.bomLabel(), result.totals(), extra);
+    }
+
+    /** Replaces the Reference BOM. Validated on save; an invalid BOM is rejected by the design module (BR-102). */
+    public List<ReferenceBomLine> saveReferenceBom(String designId, List<DesignCommands.ReferenceBomLineCommand> lines) {
+        DesignTemplate design = editable(designId);
+        BomCalculationResult result = previewReferenceBom(designId, lines);
+        if (!result.valid()) {
+            throw DesignProblem.rejected("REFERENCE_BOM_INVALID", "The Reference BOM was not saved",
+                    ReferenceBomValidation.describe(result));
+        }
+        bomLines.deleteAllForDesign(designId);
+        List<ReferenceBomLine> saved = bomLines.saveAll(lines.stream()
+                .map(l -> new ReferenceBomLine(designId, l.lineNo(), layoutIdOf(design, l), l.zoneId(), l.skuId(),
+                        l.classification(), l.quantity(), l.unit(), l.primaryAnchorLineNo(), l.notes()))
+                .toList());
+        design.touch();
+        return saved;
+    }
+
+    private Long layoutIdOf(DesignTemplate design, DesignCommands.ReferenceBomLineCommand l) {
+        if (l.layoutId() != null || l.zoneId() == null) {
+            return l.layoutId();
+        }
+        return zone(design, l.zoneId()).getLayoutId();
+    }
+
+    private List<ReferenceBomValidation.LineInput> toInputs(DesignTemplate design,
+                                                            List<DesignCommands.ReferenceBomLineCommand> lines,
+                                                            List<String> problems) {
+        Map<Long, Layout> layoutById = layouts.findByDesignIdOrderByPosition(design.getDesignId()).stream()
+                .collect(Collectors.toMap(Layout::getLayoutId, Function.identity()));
+        Map<Long, Zone> zoneById = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(layoutById.keySet()).stream()
+                .collect(Collectors.toMap(Zone::getZoneId, Function.identity()));
+        Set<Integer> numbers = new HashSet<>();
+        List<ReferenceBomValidation.LineInput> out = new ArrayList<>();
+        for (DesignCommands.ReferenceBomLineCommand l : lines) {
+            if (l.lineNo() <= 0 || !numbers.add(l.lineNo())) {
+                problems.add("Line number " + l.lineNo() + " must be positive and unique");
+            }
+            String layoutLabel = null;
+            String zoneLabel = null;
+            Long layoutId = l.layoutId();
+            if (l.zoneId() != null) {
+                Zone z = zoneById.get(l.zoneId());
+                if (z == null) {
+                    problems.add("Line " + l.lineNo() + ": Zone " + l.zoneId() + " is not part of this design");
+                } else {
+                    zoneLabel = z.getLabel();
+                    if (layoutId != null && !layoutId.equals(z.getLayoutId())) {
+                        problems.add("Line " + l.lineNo() + ": Zone does not belong to the given Layout");
+                    }
+                    layoutId = z.getLayoutId();
+                }
+            }
+            if (layoutId != null) {
+                Layout layout = layoutById.get(layoutId);
+                if (layout == null) {
+                    problems.add("Line " + l.lineNo() + ": Layout " + layoutId + " is not part of this design");
+                } else {
+                    layoutLabel = layout.getLabel();
+                }
+            }
+            out.add(new ReferenceBomValidation.LineInput(l.lineNo(), layoutLabel, zoneLabel, l.skuId(),
+                    l.classification(), l.quantity(), l.unit(), l.primaryAnchorLineNo()));
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ publication
+
+    public DesignTemplate publish(String designId) {
+        DesignTemplate design = get(designId);
+        if (design.getStatus() == DesignStatus.PUBLISHED) {
+            throw DesignProblem.conflict("ALREADY_PUBLISHED", "The design is already published");
+        }
+        List<String> blockers = publicationBlockers(design);
+        if (!blockers.isEmpty()) {
+            throw DesignProblem.rejected("PUBLICATION_BLOCKED", "The design cannot be published yet", blockers);
+        }
+        design.publish();
+        return design;
+    }
+
+    public DesignTemplate unpublish(String designId) {
+        DesignTemplate design = get(designId);
+        if (design.getStatus() != DesignStatus.PUBLISHED) {
+            throw DesignProblem.conflict("NOT_PUBLISHED", "The design is not published");
+        }
+        design.unpublish();
+        return design;
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> publicationBlockers(DesignTemplate design) {
+        List<Layout> designLayouts = layouts.findByDesignIdOrderByPosition(design.getDesignId());
+        Map<Long, List<Zone>> zonesByLayout = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(
+                        designLayouts.stream().map(Layout::getLayoutId).toList()).stream()
+                .collect(Collectors.groupingBy(Zone::getLayoutId));
+        List<Long> zoneIds = zonesByLayout.values().stream().flatMap(List::stream).map(Zone::getZoneId).toList();
+        List<Placement> designPlacements = placements.findByZoneIdInOrderByPlacementId(zoneIds);
+        List<ReferenceBomLine> lines = bomLines.findByDesignIdOrderByLineNo(design.getDesignId());
+        List<String> blockers = new ArrayList<>(PublicationPolicy.structuralBlockers(designLayouts, zonesByLayout,
+                designPlacements.size(), lines.size()));
+
+        Set<String> skuIds = new HashSet<>();
+        designPlacements.forEach(p -> skuIds.add(p.getSkuId()));
+        lines.forEach(l -> skuIds.add(l.getSkuId()));
+        Map<String, ProductSpecification> specs = skuValidator.load(skuIds);
+        for (Placement p : designPlacements) {
+            skuValidator.check("Placement " + p.getPlacementId(), p.getSkuId(), p.getClassification(), specs, blockers);
+        }
+        blockers.addAll(PlacementRules.check(placementFacts(design, null), distinctSkuBasis));
+        if (!lines.isEmpty()) {
+            List<DesignCommands.ReferenceBomLineCommand> commands = lines.stream()
+                    .map(l -> new DesignCommands.ReferenceBomLineCommand(l.getLineNo(), l.getLayoutId(), l.getZoneId(),
+                            l.getSkuId(), l.getClassification(), l.getQuantity(), l.getUnit(),
+                            l.getPrimaryAnchorLineNo(), l.getNotes()))
+                    .toList();
+            blockers.addAll(ReferenceBomValidation.describe(previewReferenceBom(design.getDesignId(), commands)));
+        }
+        return blockers;
+    }
+
+    // ------------------------------------------------------------------ lookups
+
+    @Transactional(readOnly = true)
+    public DesignTemplate get(String designId) {
+        return designs.findById(designId).orElseThrow(() -> DesignProblem.notFound("Design " + designId));
+    }
+
+    private DesignTemplate editable(String designId) {
+        DesignTemplate design = get(designId);
+        if (!design.editable()) {
+            // Published Design Truth is never modified in place (§19.3 #6); the Designer unpublishes to edit.
+            throw DesignProblem.conflict("DESIGN_PUBLISHED", "A published design cannot be modified; unpublish it first");
+        }
+        return design;
+    }
+
+    private Layout layout(DesignTemplate design, long layoutId) {
+        return layouts.findById(layoutId).filter(l -> l.getDesignId().equals(design.getDesignId()))
+                .orElseThrow(() -> DesignProblem.notFound("Layout " + layoutId));
+    }
+
+    private Zone zone(DesignTemplate design, long zoneId) {
+        Zone zone = zones.findById(zoneId).orElseThrow(() -> DesignProblem.notFound("Zone " + zoneId));
+        layout(design, zone.getLayoutId());
+        return zone;
+    }
+
+    private Placement placement(DesignTemplate design, long placementId) {
+        Placement p = placements.findById(placementId).orElseThrow(() -> DesignProblem.notFound("Placement " + placementId));
+        zone(design, p.getZoneId());
+        return p;
+    }
+
+    private DxfDocument parseDxf(byte[] content) {
+        try {
+            return dxfParser.parse(content);
+        } catch (DxfParser.DxfFormatException e) {
+            throw DesignProblem.rejected("DXF_INVALID", "The DXF file could not be read", List.of(e.getMessage()));
+        }
+    }
+
+    private static String currentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth == null ? null : auth.getName();
+    }
+}
