@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 14) | G2-R10 approved: supporting products are not placed geometrically (BOM lines only). F-13 now means supporting-product placements must be rejected, not only excluded from the counts. Open: MIG-01, MIG-02, REV-2, REV-5, REV-6, REV-7, the A-11 interaction. Status counts unchanged. No code change. |
 | 1.1 (rev. 13) | G2-R5b interpretation corrected: creating a SKU with PRIMARY is not adding PRIMARY; the role may be assigned at creation or later but before first published-Design use (consistent with G2-R5). A-11 replacement case stays open. Status counts unchanged. No code change. |
 | 1.1 (rev. 12) | G2-R5b approved: removing PRIMARY clears the role unless the role is locked by G2-R5, in which case the removal is rejected; adding PRIMARY requires a role in the same change. Observations recorded (SKU creation with PRIMARY; existing SKUs under MIG-01). G2-R10, MIG-01, MIG-02 open. Status counts unchanged. No code change. |
 | 1.1 (rev. 11) | G2-R5 approved: Admin only; role assigned before first published-Design use; immutable once referenced in a published Design; no override. Observation recorded (not decided): SKUs entering a project only through Consultant replacement (A-11) are not covered by the trigger. G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open. Status counts unchanged. No code change. |
@@ -87,7 +88,7 @@ Implementation went ahead while E, B, C and I items were still open. The gaps we
 | F-10 | Sample data lacked the owner-named SKUs | BR-94 | **Fixed** (C-05) |
 | F-11 | Development started before the L3 §16 gate | L3 §16 | **Open: FAIL** (process finding, historical) |
 | F-12 | **Validation defect:** an anchored PRIMARY line is excluded from the OD-Q33 counts, so a second panel bypasses one-per-Zone | OD-Q33, BR-96 | **Open: FAIL** (new in rev. 5; fix depends on OI-C12) |
-| F-13 | **Placement rules count every PRIMARY placement**, so a connector or trim counts as the Zone's Primary, can satisfy "no empty Zone" and counts towards the 3-per-Layout limit | OD-C12 decision 5, BR-90, BR-91, OD-Q33 | **Open: FAIL** (new in rev. 7; C-12, blocked on G2) |
+| F-13 | **Placement rules count every PRIMARY placement**, so a connector or trim counts as the Zone's Primary, can satisfy "no empty Zone" and counts towards the 3-per-Layout limit | OD-C12 decision 5, BR-90, BR-91, OD-Q33 | **Open: FAIL** (new in rev. 7; C-12, blocked on G2). Since G2-R10 (rev. 14) supporting products may not be placed at all. |
 | N-06 | Docker not verified | — | **Verified with limits** (C-08, §4.5) |
 
 ### 1.2 Owner decision recorded

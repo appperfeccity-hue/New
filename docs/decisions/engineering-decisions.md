@@ -289,7 +289,7 @@ The one-Primary-placement-per-Zone rule and the maximum-three-distinct-Primary-S
 | Product role | Geometric Primary placement |
 |---|---|
 | `PANEL` | Counts |
-| `SUPPORTING_PRODUCT` | Does not count |
+| `SUPPORTING_PRODUCT` | Does not count (refined by G2-R10: cannot be placed at all) |
 
 A connector or trim cannot become another geometric Primary placement merely because its BOM classification is
 PRIMARY. It follows that Zone completeness ("no empty Zone") is satisfied only by a PANEL-role Primary placement.
@@ -491,6 +491,23 @@ when the role is introduced are governed by the migration rules (MIG-01), which 
 Scope: G2-R5b only. G2-R10, MIG-01, MIG-02 and REV-2, REV-3, REV-5, REV-6, REV-7 remain OPEN. Not implementation
 authorization.
 
+### G2-R10: supporting products are not placed geometrically (APPROVED 2026-12-04)
+
+**Decision: APPROVED.** A `SUPPORTING_PRODUCT` SKU is never a Design or Project placement. Connectors and trims exist
+only as PRIMARY BOM lines anchored to their owning PANEL-role line in the same Zone. Whether a supporting placement
+would need a PANEL placement in its Zone therefore no longer arises.
+
+Effect on decision 5: its table row "`SUPPORTING_PRODUCT` | Does not count" is refined. Supporting products are not
+merely uncounted; they cannot be placed.
+
+Consequences that follow directly (not additional decisions):
+- applies at placement validation levels A, B and C;
+- OPTION and ADD-ON placements are unaffected;
+- existing supporting-product placements are reported at migration; their treatment follows MIG-02 (open);
+- the fix for F-13 is therefore to reject supporting-product placements, not just to exclude them from the counts.
+
+The A-11 Consultant replacement interaction remains open. No implementation authorization.
+
 ### Status after the additional decisions
 
 | Item | Status |
@@ -504,7 +521,9 @@ authorization.
 | G2-R9 (BOM at most one; completeness stays with Design/Project) | **APPROVED** 2026-12-04 |
 | G2-R5 | **APPROVED** 2026-12-04: Admin only; immutable once referenced in a published Design |
 | G2-R5b | **APPROVED** 2026-12-04 (corrected): PRIMARY removal clears the role if not locked, rejected if locked; adding PRIMARY to an existing SKU requires a role in the same change; SKU creation with PRIMARY does not, but the role is required before first published-Design use |
-| G2-R10, MIG-01, MIG-02 | OPEN |
+| G2-R10 | **APPROVED** 2026-12-04: supporting products are not placed geometrically |
+| MIG-01, MIG-02 | OPEN |
+| A-11 Consultant replacement interaction | OPEN |
 | REV-2 to REV-7 | No approval granted |
 | C-12 implementation (BOM and placement) | BLOCKED on G2 |
 | F-12 | OPEN (FAIL) until implementation and regression tests are complete |
