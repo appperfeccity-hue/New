@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: wallcraft
+  datasource:
+    url: ${WALLCRAFT_DB_URL:jdbc:postgresql://localhost:5432/wallcraft}
+    username: ${WALLCRAFT_DB_USER:wallcraft}
+    password: ${WALLCRAFT_DB_PASSWORD:wallcraft}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+    default-schema: public
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+  modulith:
+    events:
+      jdbc:
+        enabled: false
+
+wallcraft:
+  cpd:
+    location: classpath:cpd/cpd-v1.0.json
+  storage:
+    type: ${WALLCRAFT_STORAGE_TYPE:filesystem}
+    local-root: ${WALLCRAFT_STORAGE_ROOT:./.wallcraft-storage}
+    bucket: ${WALLCRAFT_S3_BUCKET:wallcraft}
+    endpoint: ${WALLCRAFT_S3_ENDPOINT:}
+    region: ${WALLCRAFT_S3_REGION:ap-south-1}
+    access-key: ${WALLCRAFT_S3_ACCESS_KEY:}
+    secret-key: ${WALLCRAFT_S3_SECRET_KEY:}
+    path-style-access: ${WALLCRAFT_S3_PATH_STYLE:true}
+  rules:
+    # BR-91 counting basis for "maximum 3 Primary SKUs per layout" — interpretation open under Q-33.
+    layout-primary-count-basis: DISTINCT_SKU
+  security:
+    bootstrap-users: []
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
