@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 15) | Product Role assessment and correction proposal added (`docs/compliance/product-role-assessment-v1.0.md`). Raised for the owner: G2-R10 status conflict between the owner brief (open) and the recorded approval; architecture blocker AB-01 (G2-R5 immutability needs publication state inside Product, which its dependency rules forbid); new questions Q-ROLE-1 (OPTION anchor target) and Q-ROLE-2 (role-less PRIMARY use before publication). Status counts unchanged. No code change. |
 | 1.1 (rev. 14) | G2-R10 approved: supporting products are not placed geometrically (BOM lines only). F-13 now means supporting-product placements must be rejected, not only excluded from the counts. Open: MIG-01, MIG-02, REV-2, REV-5, REV-6, REV-7, the A-11 interaction. Status counts unchanged. No code change. |
 | 1.1 (rev. 13) | G2-R5b interpretation corrected: creating a SKU with PRIMARY is not adding PRIMARY; the role may be assigned at creation or later but before first published-Design use (consistent with G2-R5). A-11 replacement case stays open. Status counts unchanged. No code change. |
 | 1.1 (rev. 12) | G2-R5b approved: removing PRIMARY clears the role unless the role is locked by G2-R5, in which case the removal is rejected; adding PRIMARY requires a role in the same change. Observations recorded (SKU creation with PRIMARY; existing SKUs under MIG-01). G2-R10, MIG-01, MIG-02 open. Status counts unchanged. No code change. |

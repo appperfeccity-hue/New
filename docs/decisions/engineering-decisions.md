@@ -508,6 +508,19 @@ Consequences that follow directly (not additional decisions):
 
 The A-11 Consultant replacement interaction remains open. No implementation authorization.
 
+### Product Role assessment (2026-12-04)
+
+`docs/compliance/product-role-assessment-v1.0.md` contains the current-state assessment, root causes of F-06, F-12
+and F-13, the traceability matrix, the correction plan and the regression test plan. Items raised there for the
+owner, not decided here:
+- **G2-R10 status conflict.** The owner brief lists G2-R10 and REV-3 as unresolved; this register records G2-R10 as
+  approved. The record stays unchanged until the owner confirms which applies.
+- **AB-01.** G2-R5 immutability, and the locked half of G2-R5b, require Product Truth to know that a SKU is
+  referenced in a published Design. The product module may depend only on `infrastructure :: api`. An architecture
+  decision is needed.
+- **Q-ROLE-1.** Must OPTION (and anchored ADD-ON) lines anchor to a PANEL line specifically?
+- **Q-ROLE-2.** May a draft design or an Actual BOM contain a PRIMARY use of a SKU without a role?
+
 ### Status after the additional decisions
 
 | Item | Status |
