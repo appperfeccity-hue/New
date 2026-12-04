@@ -289,7 +289,7 @@ The one-Primary-placement-per-Zone rule and the maximum-three-distinct-Primary-S
 | Product role | Geometric Primary placement |
 |---|---|
 | `PANEL` | Counts |
-| `SUPPORTING_PRODUCT` | Does not count (refined by G2-R10: cannot be placed at all) |
+| `SUPPORTING_PRODUCT` | Does not count |
 
 A connector or trim cannot become another geometric Primary placement merely because its BOM classification is
 PRIMARY. It follows that Zone completeness ("no empty Zone") is satisfied only by a PANEL-role Primary placement.
@@ -491,35 +491,36 @@ when the role is introduced are governed by the migration rules (MIG-01), which 
 Scope: G2-R5b only. G2-R10, MIG-01, MIG-02 and REV-2, REV-3, REV-5, REV-6, REV-7 remain OPEN. Not implementation
 authorization.
 
-### G2-R10: supporting products are not placed geometrically (APPROVED 2026-12-04)
+### G2-R10: geometric placement of supporting products (OPEN)
 
-**Decision: APPROVED.** A `SUPPORTING_PRODUCT` SKU is never a Design or Project placement. Connectors and trims exist
-only as PRIMARY BOM lines anchored to their owning PANEL-role line in the same Zone. Whether a supporting placement
-would need a PANEL placement in its Zone therefore no longer arises.
+**Status: OPEN.** There is no approved decision authorizing or prohibiting geometric placement of
+`SUPPORTING_PRODUCT` SKUs. Unresolved:
 
-Effect on decision 5: its table row "`SUPPORTING_PRODUCT` | Does not count" is refined. Supporting products are not
-merely uncounted; they cannot be placed.
+- Can connectors and trims (`SUPPORTING_PRODUCT` SKUs) have geometric placements?
+- If permitted, must a PANEL-role Primary placement exist in the same Zone?
+- How do supporting-product placements interact with Zone completeness?
 
-Consequences that follow directly (not additional decisions):
-- applies at placement validation levels A, B and C;
-- OPTION and ADD-ON placements are unaffected;
-- existing supporting-product placements are reported at migration; their treatment follows MIG-02 (open);
-- the fix for F-13 is therefore to reject supporting-product placements, not just to exclude them from the counts.
+Until an explicit owner decision is recorded, neither placement behaviour is authorized.
 
-The A-11 Consultant replacement interaction remains open. No implementation authorization.
+> *Correction record (2026-12-04).* An earlier entry in this register (commit `f0cc76d`) recorded G2-R10 as
+> **APPROVED** ("supporting products are not placed geometrically"). It was written from the title of an owner message
+> that contained no decision text. The owner has confirmed that no approval was given. The entry is **withdrawn**, and
+> so are its stated consequences: decision 5's table is not refined, F-13 is not redefined as "reject supporting
+> placements", and supporting-product placements are not a migration-report item.
 
-### Product Role assessment (2026-12-04)
+### Product Role assessment (v1.1, 2026-12-04)
 
-`docs/compliance/product-role-assessment-v1.0.md` contains the current-state assessment, root causes of F-06, F-12
-and F-13, the traceability matrix, the correction plan and the regression test plan. Items raised there for the
-owner, not decided here:
-- **G2-R10 status conflict.** The owner brief lists G2-R10 and REV-3 as unresolved; this register records G2-R10 as
-  approved. The record stays unchanged until the owner confirms which applies.
-- **AB-01.** G2-R5 immutability, and the locked half of G2-R5b, require Product Truth to know that a SKU is
-  referenced in a published Design. The product module may depend only on `infrastructure :: api`. An architecture
-  decision is needed.
-- **Q-ROLE-1.** Must OPTION (and anchored ADD-ON) lines anchor to a PANEL line specifically?
-- **Q-ROLE-2.** May a draft design or an Actual BOM contain a PRIMARY use of a SKU without a role?
+`docs/compliance/product-role-assessment-v1.1.md` (supersedes v1.0) classifies every item as an approved business
+rule, an approved architecture rule, a proposed architecture change, an unresolved owner decision, an implementation
+defect, or implementation authorization.
+
+- **G2-R10 is OPEN** (see above). Neither rejecting nor accepting supporting-product placements is authorized.
+- **AB-01** is an enforcement gap for the approved G2-R5 / G2-R5b rules, not an open business question. The proposed
+  mechanism is in `docs/decisions/adr-ab-01-product-role-lock.md`. Its status is **PROPOSED**; it is **not approved**.
+- **Q-ROLE-1** (OPTION / ADD-ON anchor target) and **Q-ROLE-2** (role-less PRIMARY use before publication) are OPEN.
+  Q-ROLE-1 blocks part of the F-12 correction (S-4b), because any change to the anchor-target rule answers it by
+  implication.
+- No implementation authorization.
 
 ### Status after the additional decisions
 
@@ -534,7 +535,9 @@ owner, not decided here:
 | G2-R9 (BOM at most one; completeness stays with Design/Project) | **APPROVED** 2026-12-04 |
 | G2-R5 | **APPROVED** 2026-12-04: Admin only; immutable once referenced in a published Design |
 | G2-R5b | **APPROVED** 2026-12-04 (corrected): PRIMARY removal clears the role if not locked, rejected if locked; adding PRIMARY to an existing SKU requires a role in the same change; SKU creation with PRIMARY does not, but the role is required before first published-Design use |
-| G2-R10 | **APPROVED** 2026-12-04: supporting products are not placed geometrically |
+| G2-R10 | **OPEN** (approval record of `f0cc76d` withdrawn) |
+| AB-01 enforcement mechanism (ADR) | **PROPOSED**, awaiting architecture approval |
+| Q-ROLE-1, Q-ROLE-2 | OPEN |
 | MIG-01, MIG-02 | OPEN |
 | A-11 Consultant replacement interaction | OPEN |
 | REV-2 to REV-7 | No approval granted |

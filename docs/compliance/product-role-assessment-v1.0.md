@@ -1,5 +1,8 @@
 # Product Role — Position, Ownership and Application Direction: Assessment and Correction Proposal v1.0
 
+> **SUPERSEDED by `product-role-assessment-v1.1.md` (2026-12-04).** Kept for traceability. In particular, this
+> version's treatment of G2-R10 as possibly approved ([R10-A]) is withdrawn: G2-R10 is OPEN.
+
 | | |
 |---|---|
 | **Date** | 2026-12-04 |

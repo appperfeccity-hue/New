@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 (revision 7: G2-R10 approved 2026-12-04, supporting products are not placed geometrically. Approved: G2-R1 to G2-R10, G2-R5b. Open: MIG-01, MIG-02, REV-2, REV-5, REV-6, REV-7, A-11 interaction) |
+| **Version** | 1.0 (revision 8: the revision-7 record of G2-R10 as approved is **withdrawn**; G2-R10 and REV-3 are OPEN. Approved: G2-R1 to G2-R9, G2-R5b. Open: G2-R10, MIG-01, MIG-02, REV-2, REV-3, REV-5, REV-6, REV-7, A-11 interaction) |
 | **Status** | **DRAFT — OWNER APPROVAL REQUIRED** |
 | **Contract dependency** | G2 Implementation Contract Specification v1.0, Product Truth section |
 | **Related owner decisions** | OD-C12 decisions 1–7 (binding) |
@@ -26,7 +26,7 @@ rejects each one in Section 13.3. No REV fills an open question with a default.
 |---|---|---|---|
 | REV-1 ✅ APPROVED | 7.1 | The draft requires "exactly one PANEL-role PRIMARY BOM line per Zone when the BOM is required to be complete". The frozen OD-Q33 BOM extension states that BOM validation is **at most one** PRIMARY line per Zone and is **never** the authority for Zone completeness, which belongs to Design/Project validation. "Exactly one" in a BOM rule would make BOM Calculation enforce completeness, i.e. modify OD-Q33. OD-C12 decision 4's invariant list also says "exactly one", so the same wording conflict exists in the decision register. | Proposed text keeps OD-Q33 as frozen: **at most one** PANEL-role PRIMARY line per Zone in a BOM; completeness enforced by Design/Project. Confirmation requested as **G2-R9**. |
 | REV-2 | 6.4 | "Permitted replacement" refers to variant replacement, which is currently developer assumption A-11 (BR-51, REQUIRES APPROVAL). The amendment must not approve A-11 by implication. | Text clarifies that replacement rules are not defined or approved here. |
-| REV-3 ✅ DECIDED | 6.1 | The draft shows supporting products placed in a Zone but does not say whether supporting products may be placed geometrically at all, or whether such a placement requires a PANEL placement in the same Zone. | Decided by the owner as **G2-R10**: not placed geometrically. |
+| REV-3 | 6.1 | The draft shows supporting products placed in a Zone but does not say whether supporting products may be placed geometrically at all, or whether such a placement requires a PANEL placement in the same Zone. | Recorded as open question **G2-R10**. No rule is proposed. (Revision 7 recorded it as decided in error; withdrawn in revision 8.) |
 | REV-4 | 10 | A role must also be set or cleared when a SKU's **permitted classifications** change (PRIMARY added or removed). The draft's change-control list does not cover this. | Added to G2-R5 as sub-question **G2-R5b**. Left open. |
 | REV-5 | 5 | "Validation behaviour for unavailable or unverified roles" depends on the MIG-01 answer. | Cross-reference added. Left open. |
 | REV-6 | 9.1 | "Five existing WPC panel sample SKUs" is not traceable. | SKU ids listed explicitly. |
@@ -144,30 +144,23 @@ Only PANEL-role SKUs count as geometric Primary placements.
 
 Supporting products do not count as Primary placements.
 
-**[REV-3] G2-R10: APPROVED by the owner, 2026-12-04 (binding).** Supporting products are **not placed
-geometrically**. A `SUPPORTING_PRODUCT` SKU is never a Design or Project placement; it exists only as a PRIMARY BOM
-line anchored to its owning PANEL-role line in the same Zone (§7.2). The second part of the original question
-(whether a supporting placement needs a PANEL placement in its Zone) no longer arises.
+**[REV-3] G2-R10: OPEN.** There is no approved decision authorizing or prohibiting geometric placement of
+`SUPPORTING_PRODUCT` SKUs. Unresolved:
 
-The draft's example table is revised accordingly (the original showed connector and trim placements that "do not
-count"):
+- Can connectors and trims (`SUPPORTING_PRODUCT` SKUs) have geometric placements?
+- If permitted, must a PANEL-role Primary placement exist in the same Zone?
+- How do supporting-product placements interact with Zone completeness?
 
-| Zone | Placement attempt | Product Role | Result |
-|---|---|---|---|
-| Z1 | Wall panel A | `PANEL` | ACCEPT |
-| Z1 | Connector A | `SUPPORTING_PRODUCT` | REJECT: not placed geometrically (G2-R10); recorded as a BOM line instead |
-| Z1 | Trim A | `SUPPORTING_PRODUCT` | REJECT: not placed geometrically (G2-R10); recorded as a BOM line instead |
-| Z1 | Wall panel B | `PANEL` | REJECT: second PANEL placement |
-| Z2 | No PANEL placement | — | Zone incomplete; publication blocked |
+Until an explicit owner decision is recorded, **neither** placement behaviour (rejecting supporting-product
+placements, or accepting them without counting them) is authorized.
 
-Consequences that follow directly from G2-R10 (stated for traceability, not additional decisions):
-- the rule applies at every placement validation level: A (placement), B (publication), C (project configuration);
-- OPTION and ADD-ON placements are unaffected; the role does not apply to them (G2-R2);
-- placements of supporting products that already exist in data are reported under §9.3, and their treatment follows
-  MIG-02 (open).
+> *Correction record.* Revision 7 recorded G2-R10 as approved ("not placed geometrically") and replaced this
+> section's example table. The owner has stated that no such approval was given. That record is withdrawn. The owner
+> draft's original example table, which showed connector and trim placements as "does not count", is also **not**
+> authorized; it illustrated a question, not a decision.
 
-The interaction with Consultant replacement under A-11 (a PANEL placement replaced by another variant) is not decided
-here and remains open.
+Approved rules that do apply here regardless of G2-R10 (decision 5, G2-R6): only PANEL-role placements count toward
+one-per-Zone and three-per-Layout, and a supporting product cannot satisfy a Zone's Primary completeness.
 
 ### 6.2 Maximum three distinct Primary SKUs per Layout
 
@@ -313,8 +306,7 @@ identify:
 - duplicate PANEL-role BOM lines;
 - invalid supporting-product anchors;
 - supporting products assigned to the wrong Zone;
-- Layouts exceeding the three-distinct-PANEL-SKU limit;
-- placements of `SUPPORTING_PRODUCT` SKUs (G2-R10).
+- Layouts exceeding the three-distinct-PANEL-SKU limit.
 
 The treatment of existing violations requires approval (**MIG-02**).
 
@@ -423,7 +415,7 @@ The Product Truth role implementation cannot be accepted until:
 | G2-R7 | Must supporting products reference their Primary in the same Zone? | APPROVE | **APPROVED 2026-12-04**: A supporting product anchors to its owning PANEL-role Primary in the same Zone. |
 | G2-R8 | Does `installation_product` keep its existing meaning? | APPROVE | **APPROVED 2026-12-04**: `installation_product` keeps its existing meaning. |
 | G2-R9 | BOM rule is **at most one** PANEL-role PRIMARY line per Zone; Zone completeness stays with Design/Project, as frozen in OD-Q33 [REV-1] | APPROVE (keeps OD-Q33 unchanged) | **APPROVED 2026-12-04** (wording in §7.1) |
-| G2-R10 | May supporting products be placed geometrically, and if so must their Zone hold a PANEL placement? [REV-3] | **OWNER DECISION REQUIRED** | **APPROVED 2026-12-04**: supporting products are not placed geometrically; BOM lines only (§6.1) |
+| G2-R10 | May supporting products be placed geometrically, and if so must their Zone hold a PANEL placement? [REV-3] | **OWNER DECISION REQUIRED** | **OPEN** (revision-7 approval record withdrawn) |
 
 ### 13.2 Migration questions (kept open; no default may be assumed)
 
@@ -438,7 +430,7 @@ The Product Truth role implementation cannot be accepted until:
 |---|---|
 | REV-1 (§7.1, at most one; links G2-R9) | **Accepted 2026-12-04** |
 | REV-2 (§6.4, replacement rules not approved here) | |
-| REV-3 (§6.1, supporting placements; links G2-R10) | **Accepted 2026-12-04** (decided as G2-R10) |
+| REV-3 (§6.1, supporting placements; links G2-R10) | |
 | REV-4 (§10, permitted-classification changes; links G2-R5b) | **Accepted 2026-12-04** (decided as G2-R5b) |
 | REV-5 (§5, API behaviour depends on MIG-01) | |
 | REV-6 (§9.1, explicit sample SKU ids) | |
@@ -447,8 +439,8 @@ The Product Truth role implementation cannot be accepted until:
 ## 14. Approval statement
 
 Approval of this amendment establishes the Product Truth role contract for implementation. It does not establish
-overall G2 completion and does not authorize implementation of unresolved provisions (MIG-01, MIG-02, the A-11
-interaction).
+overall G2 completion and does not authorize implementation of unresolved provisions (G2-R10, MIG-01, MIG-02,
+the A-11 interaction, Q-ROLE-1, Q-ROLE-2).
 
 **Approval progress (2026-12-04):**
 
@@ -458,16 +450,17 @@ interaction).
 | G2-R5 | APPROVED: Admin only; immutable once referenced in a published Design (§10) |
 | G2-R9 (REV-1) | APPROVED, wording in §7.1 |
 | G2-R5b (REV-4) | APPROVED (§10) |
-| G2-R10 (REV-3) | APPROVED: supporting products are not placed geometrically (§6.1) |
+| G2-R10 (REV-3) | **OPEN** (revision-7 approval record withdrawn) |
 | MIG-01, MIG-02 | OPEN |
-| REV-2, REV-5, REV-6, REV-7 | No approval granted |
+| REV-2, REV-3, REV-5, REV-6, REV-7 | No approval granted |
+| Enforcement of G2-R5 / G2-R5b immutability (AB-01) | Architecture decision proposed (`docs/decisions/adr-ab-01-product-role-lock.md`), not approved |
 | A-11 Consultant replacement interaction (G2-R5, G2-R10) | OPEN |
 | G2-R5b: SKU creation with PRIMARY | Decided by the corrected interpretation (point 4) |
 | Observation on G2-R5b: existing PRIMARY SKUs (MIG-01) | Recorded, not decided (§10) |
 | Observation on G2-R5: SKUs that enter a project only through Consultant replacement (A-11) | Recorded, not decided (§10) |
 
-G2-R1 to G2-R10 and G2-R5b are approved. The amendment is **not fully approved** while MIG-01, MIG-02, REV-2,
-REV-5, REV-6, REV-7 and the A-11 interaction are open, and it must still be reconciled into G2. No implementation authorization is granted.
+G2-R1 to G2-R9 and G2-R5b are approved. The amendment is **not fully approved** while G2-R10, MIG-01, MIG-02,
+REV-2, REV-3, REV-5, REV-6, REV-7 and the A-11 interaction are open, and it must still be reconciled into G2. No implementation authorization is granted.
 
 - OD-Q33 remains frozen.
 - OD-C12 remains binding.
