@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 7) | OD-C12 decisions 5–7 recorded (placement counts PANEL role only; existing SKU roles by product function, owner-verified; role applies to PRIMARY-class SKUs only). G2 dependency list (G2-R1 to G2-R8) and migration requirements defined. New finding **F-13**: placement rules count every PRIMARY placement, connectors and trims included → BR-90, BR-91 and Q-33a/OD-Q33 change from PASS to FAIL. No code change. |
 | 1.1 (rev. 6) | OI-C12 resolved by owner decision OD-C12; A-18 superseded; C-12 blocked on the G2 Product Truth role. F-12, BR-96a and AC-35 stay FAIL until implemented. No code change. |
 | 1.1 (rev. 5) | Owner reclassification: the anchor bypass is a **validation defect (F-12)**, not an exception. OD-Q33 BOM enforcement → FAIL. OI-C12 investigation added (`docs/decisions/oi-c12-investigation.md`). No code change. |
 | 1.1 (rev. 4) | OD-Q33 frozen. Connector/trim ambiguity recorded as open issue OI-C12; A-18 explicitly unresolved and shown to conflict with OD-Q33 (anchored PRIMARY lines bypass the one-per-Zone count). No code change. |
@@ -80,6 +81,7 @@ Implementation went ahead while E, B, C and I items were still open. The gaps we
 | F-10 | Sample data lacked the owner-named SKUs | BR-94 | **Fixed** (C-05) |
 | F-11 | Development started before the L3 §16 gate | L3 §16 | **Open: FAIL** (process finding, historical) |
 | F-12 | **Validation defect:** an anchored PRIMARY line is excluded from the OD-Q33 counts, so a second panel bypasses one-per-Zone | OD-Q33, BR-96 | **Open: FAIL** (new in rev. 5; fix depends on OI-C12) |
+| F-13 | **Placement rules count every PRIMARY placement**, so a connector or trim counts as the Zone's Primary, can satisfy "no empty Zone" and counts towards the 3-per-Layout limit | OD-C12 decision 5, BR-90, BR-91, OD-Q33 | **Open: FAIL** (new in rev. 7; C-12, blocked on G2) |
 | N-06 | Docker not verified | — | **Verified with limits** (C-08, §4.5) |
 
 ### 1.2 Owner decision recorded
@@ -104,6 +106,7 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | F-05 | CPD-06 / AC-24: control parameters gate workflow | FAIL | G3 (C-11) |
 | F-06 | BR-96a / AC-35: connector and trim anchors | FAIL | Decided (OD-C12); blocked on G2 Product Truth role (C-12) |
 | F-12 | OD-Q33 BOM enforcement: the anchor bypass lets two Primary panels exist in one Zone (validation defect) | FAIL | Decided (OD-C12); blocked on G2 Product Truth role, then C-12 with 15 regression tests |
+| F-13 | Placement validation must count PANEL-role placements only (OD-C12 decision 5) | FAIL | Decided (OD-C12); blocked on G2 Product Truth role (C-12) |
 | F-07 | Project 3D and Design 3D share one component; no environment owns its own state | FAIL (2 rows) | Scope decision (C-10) |
 | F-11 | L3 §16 development gate | FAIL | Historical; cannot be undone |
 | N-01 | TR-30 data-level permissions | NOT IMPLEMENTED | Rule from G2 or the owner (C-09) |
@@ -127,7 +130,8 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | v1.0 | 232 | 30 | 11 | 25 | 6 |
 | v1.1 (rev. 1) | 264 | 6 | 5 | 23 | 6 |
 | v1.1 (rev. 5) | 264 | 7 | 5 | 23 | 6 |
-| **v1.1 (rev. 6)** | **264** | **7** | **6** | **22** | **6** |
+| v1.1 (rev. 6) | 264 | 7 | 6 | 22 | 6 |
+| **v1.1 (rev. 7)** | **261** | **10** | **6** | **22** | **6** |
 
 These counts come from the status column of the tables in Sections 3–5 (one count per table row; a finding may appear in several rows).
 
@@ -306,10 +310,10 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 
 | ID | Requirement | Evidence | Status |
 |---|---|---|---|
-| BR-90 | One Primary per Zone | Maximum one Primary **placement** per Zone, same `skuId` included (OD-Q33 clarification). Enforced at placement, publication and project. Tested: `PlacementRulesTest.OdQ33PlacementCardinality` cases 1–7, `ActualPlacementRulesTest` case 8, integration. | **PASS** |
-| BR-91 | Max 3 Primary SKUs per Layout | At most 3 **distinct** Primary `skuId`s per Layout (OD-Q33), enforced at placement, publication, project configuration and BOM validation. Tested. | **PASS** |
+| BR-90 | One Primary per Zone | Maximum one Primary **placement** per Zone, same `skuId` included (OD-Q33 clarification). Enforced at placement, publication and project. Tested: `PlacementRulesTest.OdQ33PlacementCardinality` cases 1–7, `ActualPlacementRulesTest` case 8, integration. **F-13:** every PRIMARY placement is counted, connectors and trims included; OD-C12 decision 5 requires PANEL-role placements only. | **FAIL** |
+| BR-91 | Max 3 Primary SKUs per Layout | At most 3 **distinct** Primary `skuId`s per Layout (OD-Q33), enforced at placement, publication, project configuration and BOM validation. Tested. **F-13 / F-12:** connector and trim SKUs are counted; OD-C12 decisions 4–5 require PANEL-role SKUs only. | **FAIL** |
 | BR-92 | Primary reuse across Zones | Permitted (OD-Q33, closed). Tested: `levelA_reuseOfAPrimarySkuAcrossZonesIsPermitted`, integration (Z2 reuses Z1's Primary). | **PASS** |
-| Q-33a / OD-Q33 | Every Zone holds exactly one Primary; no empty Zone in a published design | `PlacementRules.completeness` at publication (level B); `ActualPlacementRules` (level C). Tested: integration test blocks publication with an OPTION-only Zone and an empty Zone. | **PASS** |
+| Q-33a / OD-Q33 | Every Zone holds exactly one Primary; no empty Zone in a published design | `PlacementRules.completeness` at publication (level B); `ActualPlacementRules` (level C). Tested: integration test blocks publication with an OPTION-only Zone and an empty Zone. **F-13:** a Zone holding only a connector or trim placement passes; OD-C12 decision 5 requires a PANEL-role placement. | **FAIL** |
 | BR-93 | PRIMARY; connectors and trims are child BOM items | Decided by OD-C12: PRIMARY with Product Truth role `SUPPORTING_PRODUCT`. Not implemented: no role attribute yet (blocked on G2). | **NOT IMPLEMENTED** |
 | BR-94 | OPTION includes lighting and the ST-PVC-BASE-10 / ST-PVC-BACK-05 sheets | Dev sample data uses `ST-PVC-BASE-10` and `ST-PVC-BACK-05` as OPTION (C-05). Tested. | **PASS** |
 | BR-95 | ADD-ON requires PRIMARY; independent of OPTION | `BomValidator.checkCombination` | **PASS** |
@@ -697,7 +701,7 @@ Group 1 corrects a direct contradiction of a stated rule and needs no new decisi
 | C-09 | Data-level permissions (record ownership or team scoping). | N-01, TR-30 | Rule from G2 or the owner |
 | C-10 | Product 3D (Mini PLM), with three isolated 3D environments each owning its own state. | F-07, N-02 | Scope confirmation |
 | C-11 | Wire CPD control parameters (`DESIGN_PUBLISHED`, `ACTUAL_BOM_PROTECTED`) to workflow gating through the registry. | F-05 | G3 |
-| C-12 | Implement OD-C12: Product Truth role (`PANEL` / `SUPPORTING_PRODUCT`) passed to BOM Calculation; PANEL-role counting; same-Zone anchors; 15 regression tests. | F-06 | Q-13 / G2 |
+| C-12 | Implement OD-C12: Product Truth role (`PANEL` / `SUPPORTING_PRODUCT`) passed to BOM Calculation; PANEL-role counting of BOM lines **and placements** (decision 5); same-Zone anchors; owner-verified role migration; 15 BOM regression tests plus placement tests. | F-06, F-12, F-13 | G2 items G2-R1 to G2-R8 (decision register) |
 | C-13 | Replace the placeholder CPD with frozen CPD v1.0 and bind design and project values to CPD codes. | AC-23, AC-41 | G3 |
 | C-14 | Apply owner decisions on A-01 to A-27. | §6 | Owner / architecture |
 | C-15 | Write API contracts (OpenAPI) in `contracts/api-contracts`. | N-03 | Q-26 signatures |
@@ -711,7 +715,7 @@ Group 1 corrects a direct contradiction of a stated rule and needs no new decisi
 | Ref | Document | Authority | Effect while missing |
 |---|---|---|---|
 | G1 | MVP Business Workflow & Developer Specification v1.0 | Governing functional architecture | Workflow, approver and screen questions (Q-17, Q-27c/e/f/h) cannot be closed; PASS rows are not traced to G1 |
-| G2 | Implementation Contract Specification v1.0 | Governing implementation contract | BR-37, BR-51, Q-13, Q-15, Q-16, API signatures, TPS content scope stay NOT AUDITABLE or REQUIRES APPROVAL |
+| G2 | Implementation Contract Specification v1.0 | Governing implementation contract | BR-37, BR-51, Q-13, Q-15, Q-16, API signatures, TPS content scope stay NOT AUDITABLE or REQUIRES APPROVAL. The Product Truth role (G2-R1 to G2-R8, OD-C12) must be incorporated before C-12; F-06, F-12 and F-13 stay FAIL until then |
 | G3 | Canonical Parameter Dictionary v1.0 (frozen) | Independent implementation contract | Placeholder CPD stays a placeholder; CPD-06 gating, AC-23 and AC-41 persistence ownership cannot be completed |
 
 ### 9.2 Outstanding approvals

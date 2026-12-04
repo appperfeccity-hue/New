@@ -272,18 +272,137 @@ The implementation must not:
 | OI-C12 | **Resolved** by OD-C12 |
 | C-12 | **Blocked** on the G2 Product Truth contract update |
 | F-12 | **OPEN**: implementation and the 15 regression tests are required |
+| F-13 | **OPEN**: placement counts must use the PANEL role (decision 5) |
 | BR-96a / AC-35 | OPEN until C-12 is implemented |
 
-### Points for the owner to confirm before implementation (not decided here)
+### Additional owner decisions (APPROVED 2026-12-04, confirming the three open points)
 
-These concern layers outside the BOM. They are recorded so that C-12 does not decide them by assumption:
+These decisions clarify business ownership and validation. **They do not authorize implementation** before the G2
+Product Truth contract is updated and approved. OD-Q33 stays FROZEN and is not modified.
 
-1. **Placements.** OD-C12 governs BOM lines. Are supporting products ever placed as Design/Project placements? If they
-   are, should the one-Primary-placement-per-Zone and three-per-Layout placement counts also apply to PANEL-role
-   placements only? Today every PRIMARY placement counts.
-2. **Existing data.** When the role attribute is introduced, which role do existing PRIMARY-permitted SKUs receive
-   (for example, a required value set by Admin, with no default)?
-3. **Non-PRIMARY SKUs.** Does the role apply only to SKUs permitted to carry PRIMARY, or to all SKUs?
+#### Decision 5: Placement validation counts PANEL-role SKUs only (APPROVED)
+
+The one-Primary-placement-per-Zone rule and the maximum-three-distinct-Primary-SKUs-per-Layout rule count
+**PANEL-role SKUs only**, at every placement validation level (A placement, B publication, C project configuration).
+
+| Product role | Geometric Primary placement |
+|---|---|
+| `PANEL` | Counts |
+| `SUPPORTING_PRODUCT` | Does not count |
+
+A connector or trim cannot become another geometric Primary placement merely because its BOM classification is
+PRIMARY. It follows that Zone completeness ("no empty Zone") is satisfied only by a PANEL-role Primary placement.
+
+#### Decision 6: Existing SKU role assignment (APPROVED)
+
+The role is set from the SKU's **actual product function**, never from category-code names.
+
+| Existing SKU type | Product role |
+|---|---|
+| Wall panels | `PANEL` |
+| `ACC-CONN-C10-STD` | `SUPPORTING_PRODUCT` |
+| `ACC-TRIM-T10-BLK` | `SUPPORTING_PRODUCT` |
+| Other supporting connectors / trims | `SUPPORTING_PRODUCT` |
+
+Existing SKUs must not be classified automatically by category. The Product Truth owner must verify the remaining
+existing PRIMARY SKUs before migration.
+
+#### Decision 7: Role applicability (APPROVED: PRIMARY-class SKUs only)
+
+| BOM classification | Product role |
+|---|---|
+| PRIMARY | `PANEL` or `SUPPORTING_PRODUCT` |
+| OPTION | Not applicable |
+| ADD-ON | Not applicable |
+
+This preserves the three-class BOM model. The role is not extended to functional products (OPTION) or independent
+furniture (ADD-ON), and no further classification is introduced.
+
+### Consolidated governance (OD-C12, decisions 1–7)
+
+| Owner | Responsibility |
+|---|---|
+| **Product Truth** | Owns SKU permitted classification. Owns the `PANEL` / `SUPPORTING_PRODUCT` role of PRIMARY-class SKUs. |
+| **Design / Project** | Count PANEL-role placements. Enforce one PANEL placement per Zone and at most three distinct PANEL SKUs per Layout. |
+| **BOM Calculation** | Receives classification and role from Product Truth as input. Counts PANEL-role PRIMARY lines. Validates supporting-product anchors. Does not own, store or redefine Product Truth. |
+| **Reference BOM and Actual BOM** | Follow identical validation rules. |
+
+### G2 dependency list (what the G2 Product Truth contract must incorporate before C-12 starts)
+
+| # | G2 item | Source |
+|---|---|---|
+| G2-R1 | Product Truth attribute **product role** with values `PANEL` and `SUPPORTING_PRODUCT`, owned solely by the product module | Decision 2 |
+| G2-R2 | Applicability: the role is **required** for SKUs permitted to carry PRIMARY and **absent** (not applicable) for SKUs permitted only OPTION or ADD-ON | Decision 7 |
+| G2-R3 | Behaviour for a SKU whose permitted classifications include PRIMARY **and** another class: the role applies to its PRIMARY use only | Decision 7 (contract wording needed; not decided here) |
+| G2-R4 | Exposure of the role through the product module's public API, so that Design, Project and BOM Calculation receive it as read-only input | Decisions 2, 5 |
+| G2-R5 | Role governance: who may set or change it (Admin in Mini PLM, by analogy with permitted classification) and whether a change is allowed while the SKU is referenced by a published design or protected BOM | Decision 2 (contract wording needed; not decided here) |
+| G2-R6 | Placement rules (BR-90, BR-91, Zone completeness) count PANEL-role placements only | Decision 5 |
+| G2-R7 | BOM rules: PANEL-role PRIMARY lines counted; `SUPPORTING_PRODUCT` lines must anchor to a PANEL-role PRIMARY line in the same Zone; PANEL lines must not carry an anchor | Decisions 3, 4 |
+| G2-R8 | `installation_product` keeps its meaning (BR-97) and is independent of the role | Decision 2 |
+
+G2-R3 and G2-R5 are listed so that G2 states them; this register does not decide them. The CPD (G3) is not used for
+the role.
+
+### Existing SKU role migration requirements
+
+The migration that introduces the role (to be written under C-12, after G2 is approved) must meet these requirements:
+
+1. **No automatic derivation.** The role is not computed from family, category or profile codes (`CONN`, `TRIM`,
+   `ACC`, `WPC`, …), from the SKU name or description, or from `installation_product`.
+2. **Owner-verified mapping.** The migration uses an explicit, owner-verified list of `skuId → role`. The Product
+   Truth owner verifies every existing PRIMARY-permitted SKU before the migration runs.
+3. **No default value.** A PRIMARY-permitted SKU without a verified role is not silently given `PANEL` or
+   `SUPPORTING_PRODUCT`. The migration fails, or the SKU is blocked from new PRIMARY use until a role is set; G2
+   chooses which.
+4. **Not applicable for OPTION/ADD-ON-only SKUs.** Their role stays empty.
+5. **Database constraints.** A role is present exactly when the SKU is permitted PRIMARY; values are limited to
+   `PANEL` and `SUPPORTING_PRODUCT`. The constraint lives in the `product` schema only.
+6. **No other module stores the role.** Design, Project and BOM Calculation read it through the product API;
+   BOM line tables gain no role column.
+7. **Existing records re-validated.** After migration, published designs and existing Reference and Actual BOMs are
+   re-validated under the new rules and any violation is reported to the owner. Whether a violation blocks existing
+   records is a G2/owner decision and is not assumed here.
+8. **Identity unchanged.** No SKU identity, BOM identity or BOM revision changes as a result of the migration.
+
+Development sample data (`db/sampledata/V100__product_sample_data.sql`) holds these PRIMARY-permitted SKUs. The roles
+below apply decision 6 to their actual function; they are sample data, not production data, and production SKUs still
+need owner verification:
+
+| Sample SKU | Function | Role under decision 6 |
+|---|---|---|
+| `WPC-FLUTED-P160-WAL`, `-OAK`, `-WHT` | Fluted wall panel | `PANEL` |
+| `WPC-FLAT-P200-GRY`, `-WHT` | Flat wall panel | `PANEL` |
+| `ACC-CONN-C10-STD` | Connector | `SUPPORTING_PRODUCT` |
+| `ACC-TRIM-T10-BLK` | Trim | `SUPPORTING_PRODUCT` |
+| `ST-PVC-BASE-10`, `ST-PVC-BACK-05`, `LIT-PLIGHT-L01-STD` | OPTION only | Not applicable |
+| `FUR-SHELF-S600-WAL` | ADD-ON only | Not applicable |
+| `ACC-ADH-A01-STD` | Installation Product (no class) | Not applicable |
+
+### Finding F-13 identified while recording decision 5
+
+The current placement rules (`PlacementRules.check`, `PlacementRules.completeness`, `ActualPlacementRules.check`)
+count **every** PRIMARY placement. Because connector and trim SKUs are permitted PRIMARY, today:
+- a connector placement counts as the Zone's one Primary, so a panel placed afterwards is rejected;
+- a Zone holding only a connector passes the "no empty Zone" check at publication and project configuration;
+- connectors and trims count towards the three distinct Primary SKUs per Layout.
+
+This contradicts decision 5. It is recorded as **F-13 (FAIL)** and, like F-12, is fixed under C-12 once G2 carries
+the role. No code is changed now.
+
+### Status after the additional decisions
+
+| Item | Status |
+|---|---|
+| OD-Q33 | FROZEN |
+| OD-C12 decisions 1–4 | APPROVED |
+| Decision 5: placement role interpretation | APPROVED |
+| Decision 6: existing SKU role assignment | APPROVED |
+| Decision 7: role applicability | APPROVED |
+| G2 Product Truth contract update (G2-R1 to G2-R8) | PENDING |
+| C-12 implementation (BOM and placement) | BLOCKED on G2 |
+| F-12 | OPEN (FAIL) until implementation and regression tests are complete |
+| F-13 | OPEN (FAIL), new |
+| 15 BOM regression tests | PENDING; placement tests for decision 5 to be added under C-12 |
 
 ---
 
