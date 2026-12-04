@@ -52,9 +52,10 @@ Binding summary:
 | ADD-ON | Independent |
 | Zone completeness | Design/Project validation, not BOM validation |
 
-**Known conflict with open assumption A-18.** See *Open issue OI-C12* below. The code currently excludes every
-PRIMARY line that carries a PrimaryAnchorID from the one-per-Zone and three-per-Layout counts. Until C-12 is
-decided, this is an **unresolved developer assumption, not an approved exception** to OD-Q33.
+**Validation defect F-12 (owner classification, 2026-12-04).** The code excludes every PRIMARY line that carries a
+PrimaryAnchorID from the one-per-Zone and three-per-Layout counts. A second panel line can therefore bypass OD-Q33 by
+carrying an anchor. This is a **defect, not an exception**. OD-Q33 stays binding. The fix depends on OI-C12; see
+`docs/decisions/oi-c12-investigation.md`.
 
 Decided by the owner. Closes **Q-33a**, **Q-33b** and **BR-92**. This replaces the earlier developer defaults A-16
 and A-17, and removes the configurable counting basis (`wallcraft.rules.layout-primary-count-basis`).
@@ -190,8 +191,14 @@ connector or trim line carries, or whether such a line counts as a "PRIMARY BOM 
 
 Because the validator cannot tell a connector or trim from a panel, **any** PRIMARY line can avoid the OD-Q33
 one-per-Zone count by carrying a PrimaryAnchorID. For example, a second panel line `PANEL-B` anchored to `PANEL-A` in
-the same Zone is accepted today. This is an exception to OD-Q33 created by A-18. It is recorded here and in the
-audit (F-06, A-18) so that it is not silent. **It is not corrected yet, by instruction.**
+the same Zone is accepted today. The owner has classified this as **validation defect F-12**, not an exception to
+OD-Q33. It is recorded here and in the audit so that it is not silent. **It is not corrected yet, by instruction:
+the fix depends on OI-C12.**
+
+Principle (owner): **an anchor alone must never establish that a BOM line is a legitimate connector or trim.**
+
+The investigation is in `docs/decisions/oi-c12-investigation.md`. It covers identification, classification,
+distinction, anchor scope and independent verification.
 
 ### Questions for the owner (C-12)
 

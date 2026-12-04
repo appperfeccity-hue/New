@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 5) | Owner reclassification: the anchor bypass is a **validation defect (F-12)**, not an exception. OD-Q33 BOM enforcement → FAIL. OI-C12 investigation added (`docs/decisions/oi-c12-investigation.md`). No code change. |
 | 1.1 (rev. 4) | OD-Q33 frozen. Connector/trim ambiguity recorded as open issue OI-C12; A-18 explicitly unresolved and shown to conflict with OD-Q33 (anchored PRIMARY lines bypass the one-per-Zone count). No code change. |
 | 1.1 (rev. 3) | OD-Q33 extended to BOM validation: one PRIMARY BOM line per Zone (counted by lines, not `skuId`); quantity may exceed 1. 8 BOM regression cases plus 2 end-to-end checks. Backend suite 146 tests. |
 | 1.1 (rev. 2) | OD-Q33 clarification: one Primary **placement** per Zone, even for the same `skuId`. 8 regression cases added. Backend suite 137 tests. |
@@ -77,6 +78,7 @@ Implementation went ahead while E, B, C and I items were still open. The gaps we
 | F-09 | Missing test categories | L3 §14.2, §14.4 | **Fixed** (C-06); residual gaps in §1.4 |
 | F-10 | Sample data lacked the owner-named SKUs | BR-94 | **Fixed** (C-05) |
 | F-11 | Development started before the L3 §16 gate | L3 §16 | **Open: FAIL** (process finding, historical) |
+| F-12 | **Validation defect:** an anchored PRIMARY line is excluded from the OD-Q33 counts, so a second panel bypasses one-per-Zone | OD-Q33, BR-96 | **Open: FAIL** (new in rev. 5; fix depends on OI-C12) |
 | N-06 | Docker not verified | — | **Verified with limits** (C-08, §4.5) |
 
 ### 1.2 Owner decision recorded
@@ -85,6 +87,8 @@ Implementation went ahead while E, B, C and I items were still open. The gaps we
 
 - every Zone holds exactly one Primary **placement**; a second one is rejected even with the same `skuId` (clarification, 2026-12-04);
 - every Zone has at most one PRIMARY **BOM line**, even for the same `skuId`; that line may carry any quantity (BOM extension, 2026-12-04);
+
+**OD-Q33 is FROZEN and binding, but its BOM enforcement is not yet fully compliant because of defect F-12.** The defect must not be read as an exception to the decision.
 - no empty Zone in a published design;
 - at most 3 distinct Primary `skuId`s per Layout;
 - reuse is permitted;
@@ -97,7 +101,8 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | ID | Item | Status | Blocked by |
 |---|---|---|---|
 | F-05 | CPD-06 / AC-24: control parameters gate workflow | FAIL | G3 (C-11) |
-| F-06 | BR-96a / AC-35: connector and trim anchors; anchored PRIMARY lines bypass the OD-Q33 one-per-Zone count (OI-C12) | FAIL | Owner decision on OI-C12; Q-13 / G2 (C-12) |
+| F-06 | BR-96a / AC-35: connector and trim anchors | FAIL | Owner decision on OI-C12; Q-13 / G2 / G3 (C-12) |
+| F-12 | OD-Q33 BOM enforcement: the anchor bypass lets two Primary panels exist in one Zone (validation defect) | FAIL | Owner decision on OI-C12 (role source), then C-12 |
 | F-07 | Project 3D and Design 3D share one component; no environment owns its own state | FAIL (2 rows) | Scope decision (C-10) |
 | F-11 | L3 §16 development gate | FAIL | Historical; cannot be undone |
 | N-01 | TR-30 data-level permissions | NOT IMPLEMENTED | Rule from G2 or the owner (C-09) |
@@ -118,7 +123,8 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | | PASS | FAIL | NOT IMPLEMENTED | REQUIRES APPROVAL | NOT AUDITABLE |
 |---|---|---|---|---|---|
 | v1.0 | 232 | 30 | 11 | 25 | 6 |
-| **v1.1** | **264** | **6** | **5** | **23** | **6** |
+| v1.1 (rev. 1) | 264 | 6 | 5 | 23 | 6 |
+| **v1.1 (rev. 5)** | **264** | **7** | **5** | **23** | **6** |
 
 These counts come from the status column of the tables in Sections 3–5 (one count per table row; a finding may appear in several rows).
 
@@ -305,7 +311,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | BR-94 | OPTION includes lighting and the ST-PVC-BASE-10 / ST-PVC-BACK-05 sheets | Dev sample data uses `ST-PVC-BASE-10` and `ST-PVC-BACK-05` as OPTION (C-05). Tested. | **PASS** |
 | BR-95 | ADD-ON requires PRIMARY; independent of OPTION | `BomValidator.checkCombination` | **PASS** |
 | BR-96 | PrimaryAnchorID = line → owning Primary | `primary_anchor_line_no`; `BomValidator` anchor checks | **PASS** |
-| BR-96a | Connectors, trims and OPTION carry the anchor | OPTION enforced (`ANCHOR_REQUIRED`). Connectors and trims cannot be identified, so their anchor is not enforced (F-06). Open issue **OI-C12**: any anchored PRIMARY line is excluded from the OD-Q33 counts, which lets a second panel line bypass one-per-Zone. | **FAIL** |
+| BR-96a | Connectors, trims and OPTION carry the anchor | OPTION enforced (`ANCHOR_REQUIRED`). Connectors and trims cannot be identified, so their anchor is not enforced (F-06). Anchor alone is used as proof of child status (F-12). See OI-C12. | **FAIL** |
 | BR-96b | Independent ADD-ON not forced to anchor | No anchor required for ADD_ON. Unit test. | **PASS** |
 | BR-96c | Anchor is not a SKU, BOM or geometric identity | Line number within the same BOM | **PASS** |
 | BR-97 | Installation Products are not a 4th class | `installation_product` flag; classification null. Unit test. | **PASS** |
@@ -313,7 +319,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | BR-99 | Design and Project record usage only; BOM Calculation persists none | No classification mutators outside `product` | **PASS** |
 | BR-100 | P, P+O, P+A, P+O+A valid; others invalid | Unit tests (`BomValidatorTest`) | **PASS** |
 | BR-101 | Checked at Zone, Layout and BOM level | `checkCombination` at three levels; zone scope = layout + zone. Unit test. | **PASS** |
-| OD-Q33 BOM | One PRIMARY BOM line per Zone, any quantity; not the authority for Zone completeness | `BomValidator.checkPrimaryCounts` counts owning PRIMARY lines. Tested: `BomValidatorTest.OdQ33BomLineCardinality` (8 cases plus completeness), integration (Reference and Actual BOM → 422). | **PASS** |
+| OD-Q33 BOM | One PRIMARY **panel** BOM line per Zone, any quantity; not the authority for Zone completeness | The line count is implemented and tested (`BomValidatorTest.OdQ33BomLineCardinality`). **Defect F-12:** a second panel line carrying a PrimaryAnchorID is treated as a child and escapes the count, so two different Primary panels can exist in one Zone. Enforcement is therefore **not fully compliant**. The owner decision is unaffected. | **FAIL** |
 | BR-102 | Enforced by design on save and by project on prepare and approve | `DesignService.saveReferenceBom`, `ProjectService.saveActualBom/validate/approve`. Integration test. | **PASS** |
 | BR-103 | BOM Calculation validates and reports only | Returns `BomCalculationResult`; immutable records; no persistence | **PASS** |
 | BR-104 | TPS consumes only protected, approved Actual BOM | See BR-55 | **PASS** |
