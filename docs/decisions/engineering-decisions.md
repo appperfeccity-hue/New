@@ -422,6 +422,22 @@ PRIMARY line per Zone and is never the authority for Zone completeness. The owne
 This preserves frozen OD-Q33 and corrects the "exactly one" invariant in decision 4. No implementation authorization
 is granted.
 
+### G2-R1 to G2-R8 (APPROVED 2026-12-04, except G2-R5)
+
+| ID | Approved position |
+|---|---|
+| G2-R1 | Only two role values: `PANEL` and `SUPPORTING_PRODUCT` |
+| G2-R2 | The role applies only to PRIMARY-class use |
+| G2-R3 | A SKU permitted under several classifications has a role for its PRIMARY use only |
+| G2-R4 | Product Truth exclusively owns and persists the role |
+| G2-R6 | Placement and BOM cardinality count PANEL-role SKUs / lines only |
+| G2-R7 | A supporting product anchors to its owning PANEL-role Primary in the same Zone |
+| G2-R8 | `installation_product` keeps its existing meaning |
+
+**G2-R5 is OPEN.** No proposal was recorded, so none is approved. The open question is: who may assign or change a
+SKU's role, and when does the role become immutable (for example, once the SKU is referenced by a published design or
+a protected Actual BOM)? No implementation authorization is granted.
+
 ### Status after the additional decisions
 
 | Item | Status |
@@ -431,7 +447,7 @@ is granted.
 | Decision 5: placement role interpretation | APPROVED |
 | Decision 6: existing SKU role assignment | APPROVED |
 | Decision 7: role applicability | APPROVED |
-| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`), awaiting approval |
+| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`). **G2-R1–R4 and G2-R6–R8 APPROVED** 2026-12-04; G2-R5 OPEN |
 | G2-R9 (BOM at most one; completeness stays with Design/Project) | **APPROVED** 2026-12-04 |
 | G2-R5, G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
 | REV-2 to REV-7 | No approval granted |

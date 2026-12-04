@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 (revision 2: REV-1 / G2-R9 approved 2026-12-04; all other items open) |
+| **Version** | 1.0 (revision 3: G2-R1–R4, G2-R6–R8 and G2-R9 approved 2026-12-04; G2-R5 and the other items open) |
 | **Status** | **DRAFT — OWNER APPROVAL REQUIRED** |
 | **Contract dependency** | G2 Implementation Contract Specification v1.0, Product Truth section |
 | **Related owner decisions** | OD-C12 decisions 1–7 (binding) |
@@ -363,15 +363,15 @@ The Product Truth role implementation cannot be accepted until:
 
 | ID | Approval question | Proposed position | Owner decision |
 |---|---|---|---|
-| G2-R1 | Are `PANEL` and `SUPPORTING_PRODUCT` the only role values? | APPROVE | |
-| G2-R2 | Does the role apply only to PRIMARY classification? | APPROVE | |
-| G2-R3 | If a SKU is permitted under PRIMARY and another classification, does the role apply only to its PRIMARY use? | APPROVE | |
-| G2-R4 | Does Product Truth exclusively own and persist the role? | APPROVE | |
-| G2-R5 | Who can assign or change the role, and when is it immutable? | **OWNER DECISION REQUIRED (kept open)** | |
+| G2-R1 | Are `PANEL` and `SUPPORTING_PRODUCT` the only role values? | APPROVE | **APPROVED 2026-12-04**: Only `PANEL` and `SUPPORTING_PRODUCT`. |
+| G2-R2 | Does the role apply only to PRIMARY classification? | APPROVE | **APPROVED 2026-12-04**: The role applies only to PRIMARY-class use. |
+| G2-R3 | If a SKU is permitted under PRIMARY and another classification, does the role apply only to its PRIMARY use? | APPROVE | **APPROVED 2026-12-04**: The role applies only to the SKU's PRIMARY use. |
+| G2-R4 | Does Product Truth exclusively own and persist the role? | APPROVE | **APPROVED 2026-12-04**: Product Truth exclusively owns and persists the role. |
+| G2-R5 | Who can assign or change the role, and when is it immutable? | **OWNER DECISION REQUIRED (kept open)** | **OPEN**: no proposal recorded; no approval |
 | G2-R5b | What happens to the role when a SKU's permitted classifications gain or lose PRIMARY? [REV-4] | **OWNER DECISION REQUIRED (kept open)** | |
-| G2-R6 | Do placement and BOM counting use PANEL-role SKUs only? | APPROVE | |
-| G2-R7 | Must supporting products reference their Primary in the same Zone? | APPROVE | |
-| G2-R8 | Does `installation_product` keep its existing meaning? | APPROVE | |
+| G2-R6 | Do placement and BOM counting use PANEL-role SKUs only? | APPROVE | **APPROVED 2026-12-04**: Placement and BOM cardinality count PANEL-role SKUs / lines only. |
+| G2-R7 | Must supporting products reference their Primary in the same Zone? | APPROVE | **APPROVED 2026-12-04**: A supporting product anchors to its owning PANEL-role Primary in the same Zone. |
+| G2-R8 | Does `installation_product` keep its existing meaning? | APPROVE | **APPROVED 2026-12-04**: `installation_product` keeps its existing meaning. |
 | G2-R9 | BOM rule is **at most one** PANEL-role PRIMARY line per Zone; Zone completeness stays with Design/Project, as frozen in OD-Q33 [REV-1] | APPROVE (keeps OD-Q33 unchanged) | **APPROVED 2026-12-04** (wording in §7.1) |
 | G2-R10 | May supporting products be placed geometrically, and if so must their Zone hold a PANEL placement? [REV-3] | **OWNER DECISION REQUIRED (kept open)** | |
 
@@ -400,9 +400,18 @@ Approval of this amendment establishes the Product Truth role contract for imple
 overall G2 completion and does not authorize implementation of unresolved provisions (G2-R5, G2-R5b, G2-R10, MIG-01,
 MIG-02).
 
-**Approval progress (2026-12-04):** only REV-1 / G2-R9 is approved. G2-R1 to G2-R8 carry proposed positions but no
-recorded owner decision in this register. G2-R5, G2-R5b, G2-R10, MIG-01 and MIG-02 are open. REV-2 to REV-7 have no
-approval. No implementation authorization is granted.
+**Approval progress (2026-12-04):**
+
+| Item | Status |
+|---|---|
+| G2-R1, G2-R2, G2-R3, G2-R4, G2-R6, G2-R7, G2-R8 | APPROVED as proposed |
+| G2-R9 (REV-1) | APPROVED, wording in §7.1 |
+| G2-R5 (who may assign or change the role; when it becomes immutable) | **OPEN**: owner decision required; no proposal recorded |
+| G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
+| REV-2 to REV-7 | No approval granted |
+
+The G2-R1 to G2-R8 set is therefore not fully approved until G2-R5 is decided. No implementation authorization is
+granted.
 
 - OD-Q33 remains frozen.
 - OD-C12 remains binding.
