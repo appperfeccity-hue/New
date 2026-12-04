@@ -246,6 +246,10 @@ class WallcraftFlowIntegrationTest {
 
         ok(post("/api/design/designs/" + designId + "/zones/" + z1 + "/placements"), "designer",
                 at(zones.get(0), PRIMARY, "PRIMARY"));
+        // OD-Q33: a second Primary placement in the same Zone is rejected, even with the same skuId.
+        call(post("/api/design/designs/" + designId + "/zones/" + z1 + "/placements"), "designer",
+                at(zones.get(0), PRIMARY, "PRIMARY"))
+                .andExpect(status().isUnprocessableEntity());
         // BR-90: a second distinct primary in the same zone is rejected.
         call(post("/api/design/designs/" + designId + "/zones/" + z1 + "/placements"), "designer",
                 at(zones.get(0), OTHER_PROFILE, "PRIMARY"))
@@ -299,6 +303,15 @@ class WallcraftFlowIntegrationTest {
         assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(publication);
         assertThat(project.get("actualBomState").asText()).isEqualTo("PREPARED");
         assertThat(project.get("actualBom")).hasSize(4);
+
+        // OD-Q33 level C: the Consultant has no way to add a Primary placement to a Zone.
+        long anyZone = project.get("layouts").get(0).get("zones").get(0).get("sourceZoneId").asLong();
+        call(post("/api/project/projects/" + projectId + "/zones/" + anyZone + "/placements"), "consultant",
+                at(zones.get(0), PRIMARY, "PRIMARY"))
+                .andExpect(r -> assertThat(r.getResponse().getStatus()).isIn(404, 405));
+        call(post("/api/project/projects/" + projectId + "/placements"), "consultant",
+                at(zones.get(0), PRIMARY, "PRIMARY"))
+                .andExpect(r -> assertThat(r.getResponse().getStatus()).isIn(404, 405));
 
         // TPS cannot be generated before protection (AC-04).
         call(post("/api/project/projects/" + projectId + "/tps"), "consultant", null).andExpect(status().isConflict());

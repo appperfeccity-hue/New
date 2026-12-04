@@ -10,7 +10,7 @@ Passing tests show only that the code behaves as the tests describe. They are ev
 
 | Suite | Tests | Failures | Skipped |
 |---|---|---|---|
-| Backend (JUnit 5, Testcontainers PostgreSQL 16) | 128 | 0 | 0 |
+| Backend (JUnit 5, Testcontainers PostgreSQL 16) | 137 | 0 | 0 |
 | `@wallcraft/babylon-core` (Vitest) | 15 | 0 | 0 |
 | Frontend | no test files; `tsc` type check and `vite build` succeed | — | — |
 | Docker | image built; container started healthy with PostgreSQL; MinIO not run (see audit §4.5) | — | — |
@@ -27,13 +27,13 @@ Passing tests show only that the code behaves as the tests describe. They are ev
 | `design…GeometryEngineTest` | 24 | DCEL normal, degenerate, invalid and determinism cases (S3 §17) |
 | `design…NoderTest`, `ArcApproximationTest` | 5 | Intersections, arcs |
 | `design…dxf.DxfParserTest` **(new)** | 7 | LINE, LWPOLYLINE (bulge, closed), **POLYLINE with VERTEX/SEQEND**, ARC, unsupported entities, `$INSUNITS`, malformed numbers (GR-31) |
-| `design…placement.PlacementRulesTest` **(new)** | 8 | OD-Q33 levels A and B |
+| `design…placement.PlacementRulesTest` **(new)** | 16 | OD-Q33 levels A and B, including the clarification regression cases 1–7 and separate reporting of the two limits |
 | `design…zone.ZoneAssociationTest` **(new)** | 3 | 5 faces accepted, **6 faces rejected (AC-30)**, one-to-one Zones (AC-29) |
 | `infrastructure…storage.OwnershipGuardTest` **(new)** | 3 | Module-level storage access (DR-45, DR-46), key validation |
 | `product…parameters.ParameterRegistryTest` **(new)** | 6 | Invalid definitions rejected at load (CPD-07/08, AC-22); derived input rejected (CPD-05, AC-21); other-owner parameter rejected (CPD-04); placeholder defines no invented derived parameter (C-04) |
-| `project…placement.ActualPlacementRulesTest` **(new)** | 8 | OD-Q33 level C; Zone containment (C-02) |
+| `project…placement.ActualPlacementRulesTest` **(new)** | 9 | OD-Q33 level C including case 8 (duplicate Primary placements, same `skuId`); Zone containment (C-02) |
 | `tps…document.TpsDocumentAssemblerTest` **(new)** | 5 | Exact official title; no commercial content; request contract has no commercial field (BR-63, AC-06); unscaled geometry, no derived area (C-03) |
-| `integration.WallcraftFlowIntegrationTest` | 32 | **25-case role matrix (new)**; Product identity rules; **AC-19 activation, AC-20 retired id (new)**; **DB identity and delete triggers (new)**; **C-01 schema check (new)**; **C-05 SKUs (new)**; end-to-end flow including **OD-Q33 publication block and reuse**, **C-02 out-of-Zone rejection**, **AC-04 in PREPARED, VALIDATED and APPROVED**, **C-03 PDF text check**, TPS association in Project |
+| `integration.WallcraftFlowIntegrationTest` | 32 | **25-case role matrix (new)**; Product identity rules; **AC-19 activation, AC-20 retired id (new)**; **DB identity and delete triggers (new)**; **C-01 schema check (new)**; **C-05 SKUs (new)**; end-to-end flow including **OD-Q33 publication block, reuse, and rejection of a second same-`skuId` Primary placement; no project endpoint creates a placement**, **C-02 out-of-Zone rejection**, **AC-04 in PREPARED, VALIDATED and APPROVED**, **C-03 PDF text check**, TPS association in Project |
 
 ## babylon-core tests
 

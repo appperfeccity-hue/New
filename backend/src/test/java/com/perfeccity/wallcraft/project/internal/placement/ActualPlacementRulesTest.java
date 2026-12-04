@@ -64,4 +64,12 @@ class ActualPlacementRulesTest {
         assertThat(ActualPlacementRules.check(List.of(primary("Z1", "P1"), primary("Z1", "P2")), Set.of("A/Z1")))
                 .singleElement().asString().contains("BR-90");
     }
+
+    @Test
+    void case8_consultantModificationIntroducingDuplicatePrimaryPlacementsIsRejected() {
+        // OD-Q33: identical skuId in one Zone is still two Primary placements.
+        assertThat(ActualPlacementRules.check(List.of(primary("Z1", "PANEL-A"), primary("Z1", "PANEL-A"),
+                primary("Z2", "PANEL-A")), Set.of("A/Z1", "A/Z2")))
+                .singleElement().asString().contains("Zone A/Z1 would have 2 Primary placements");
+    }
 }

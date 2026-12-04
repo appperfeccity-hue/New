@@ -11,7 +11,7 @@ import java.util.TreeMap;
 /**
  * Validation level C (OD-Q33): Consultant configuration preserves the published design's structural rules.
  * <ul>
- *   <li>Each Zone keeps exactly one Primary SKU (BR-90, OD-Q33).</li>
+ *   <li>Each Zone keeps exactly one Primary <em>placement</em>, whatever its {@code skuId} (BR-90, OD-Q33).</li>
  *   <li>A Layout keeps at most three distinct Primary {@code skuId}s; reuse is permitted (BR-91, BR-92, OD-Q33).</li>
  *   <li>A placement stays inside its source Zone; Zone and Layout topology are never changed (BR-30, BR-52).</li>
  * </ul>
@@ -27,23 +27,23 @@ public final class ActualPlacementRules {
     }
 
     public static List<String> check(List<Fact> facts, Set<String> zoneKeys) {
-        Map<String, Set<String>> perZone = new TreeMap<>();
+        Map<String, Integer> perZone = new TreeMap<>();
         Map<String, Set<String>> perLayout = new TreeMap<>();
         for (Fact f : facts) {
             if ("PRIMARY".equals(f.classification())) {
-                perZone.computeIfAbsent(f.layoutLabel() + "/" + f.zoneLabel(), k -> new HashSet<>()).add(f.skuId());
+                perZone.merge(f.layoutLabel() + "/" + f.zoneLabel(), 1, Integer::sum);
                 perLayout.computeIfAbsent(f.layoutLabel(), k -> new HashSet<>()).add(f.skuId());
             }
         }
         List<String> v = new ArrayList<>();
         for (String zone : new java.util.TreeSet<>(zoneKeys)) {
             if (!perZone.containsKey(zone)) {
-                v.add("Zone " + zone + " would have no Primary SKU; exactly one is required (OD-Q33)");
+                v.add("Zone " + zone + " would have no Primary placement; exactly one is required (OD-Q33)");
             }
         }
-        perZone.forEach((z, s) -> {
-            if (s.size() > 1) {
-                v.add("Zone " + z + " would have " + s.size() + " Primary SKUs; exactly one is allowed (BR-90, OD-Q33)");
+        perZone.forEach((z, count) -> {
+            if (count > 1) {
+                v.add("Zone " + z + " would have " + count + " Primary placements; exactly one is allowed (BR-90, OD-Q33)");
             }
         });
         perLayout.forEach((l, s) -> {

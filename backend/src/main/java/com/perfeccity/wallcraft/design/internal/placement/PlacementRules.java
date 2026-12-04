@@ -10,10 +10,12 @@ import java.util.TreeMap;
 /**
  * Primary SKU rules for Design placements. Owner decision OD-Q33 (2026-12-04, closes Q-33 and BR-92):
  * <ul>
- *   <li>Each Zone holds exactly one Primary SKU, identified by {@code skuId} (BR-90, OD-Q33).</li>
+ *   <li>Each Zone holds exactly one Primary <em>placement</em> (BR-90, OD-Q33 clarification 2026-12-04). Two Primary
+ *       placements in one Zone are rejected even when they reference the same {@code skuId}.</li>
  *   <li>A Layout holds at most three distinct Primary {@code skuId}s (BR-91, OD-Q33).</li>
  *   <li>The same Primary {@code skuId} may be reused across Zones (BR-92, OD-Q33).</li>
  * </ul>
+ * The one-placement-per-Zone limit and the three-distinct-{@code skuId} limit are separate validations.
  * Validation level A (placement) uses {@link #check}; level B (publication) also uses {@link #completeness}.
  */
 public final class PlacementRules {
@@ -29,21 +31,22 @@ public final class PlacementRules {
     public record ZoneKey(String layoutLabel, String zoneLabel) {
     }
 
-    /** Level A: no Zone exceeds one Primary SKU and no Layout exceeds three distinct Primary SKU ids. */
+    /** Level A: no Zone exceeds one Primary placement and no Layout exceeds three distinct Primary SKU ids. */
     public static List<String> check(List<PlacementFact> placements) {
-        Map<String, Set<String>> zonePrimaries = new TreeMap<>();
+        Map<String, Integer> zonePrimaries = new TreeMap<>();
         Map<String, Set<String>> layoutDistinct = new TreeMap<>();
         for (PlacementFact p : placements) {
             if (!"PRIMARY".equals(p.classification())) {
                 continue;
             }
-            zonePrimaries.computeIfAbsent(p.layoutLabel() + "/" + p.zoneLabel(), k -> new HashSet<>()).add(p.skuId());
+            zonePrimaries.merge(p.layoutLabel() + "/" + p.zoneLabel(), 1, Integer::sum);
             layoutDistinct.computeIfAbsent(p.layoutLabel(), k -> new HashSet<>()).add(p.skuId());
         }
         List<String> v = new ArrayList<>();
-        zonePrimaries.forEach((zone, skus) -> {
-            if (skus.size() > 1) {
-                v.add("Zone " + zone + " has " + skus.size() + " Primary SKUs; a Zone allows exactly one (BR-90, OD-Q33)");
+        zonePrimaries.forEach((zone, count) -> {
+            if (count > 1) {
+                v.add("Zone " + zone + " has " + count + " Primary placements; a Zone allows exactly one Primary "
+                        + "placement, even for the same skuId (BR-90, OD-Q33)");
             }
         });
         layoutDistinct.forEach((layout, skus) -> {
@@ -67,7 +70,7 @@ public final class PlacementRules {
         for (ZoneKey z : zones) {
             String key = z.layoutLabel() + "/" + z.zoneLabel();
             if (!withPrimary.contains(key)) {
-                v.add("Zone " + key + " has no Primary SKU; every Zone must hold exactly one before publication (OD-Q33)");
+                v.add("Zone " + key + " has no Primary placement; every Zone must hold exactly one before publication (OD-Q33)");
             }
         }
         return v;

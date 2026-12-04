@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 2) | OD-Q33 clarification: one Primary **placement** per Zone, even for the same `skuId`. 8 regression cases added. Backend suite 137 tests. |
 | 1.1 | Re-audit after C-01 to C-08 and OD-Q33 (Q-33 closed). Rows changed by the corrections cite their regression tests. Test evidence: `test-evidence-v1.1.md`. Decision register: `docs/decisions/engineering-decisions.md`. |
 
 ---
@@ -80,7 +81,7 @@ Implementation went ahead while E, B, C and I items were still open. The gaps we
 
 **OD-Q33 (closed 2026-12-04):**
 
-- every Zone holds exactly one Primary SKU;
+- every Zone holds exactly one Primary **placement**; a second one is rejected even with the same `skuId` (clarification, 2026-12-04);
 - no empty Zone in a published design;
 - at most 3 distinct Primary `skuId`s per Layout;
 - reuse is permitted;
@@ -293,7 +294,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 
 | ID | Requirement | Evidence | Status |
 |---|---|---|---|
-| BR-90 | One Primary SKU per Zone | `PlacementRules`, `BomValidator.checkPrimaryCounts`. Tested (unit plus integration). | **PASS** |
+| BR-90 | One Primary per Zone | Maximum one Primary **placement** per Zone, same `skuId` included (OD-Q33 clarification). Enforced at placement, publication and project. Tested: `PlacementRulesTest.OdQ33PlacementCardinality` cases 1–7, `ActualPlacementRulesTest` case 8, integration. | **PASS** |
 | BR-91 | Max 3 Primary SKUs per Layout | At most 3 **distinct** Primary `skuId`s per Layout (OD-Q33), enforced at placement, publication, project configuration and BOM validation. Tested. | **PASS** |
 | BR-92 | Primary reuse across Zones | Permitted (OD-Q33, closed). Tested: `levelA_reuseOfAPrimarySkuAcrossZonesIsPermitted`, integration (Z2 reuses Z1's Primary). | **PASS** |
 | Q-33a / OD-Q33 | Every Zone holds exactly one Primary; no empty Zone in a published design | `PlacementRules.completeness` at publication (level B); `ActualPlacementRules` (level C). Tested: integration test blocks publication with an OPTION-only Zone and an empty Zone. | **PASS** |
@@ -717,4 +718,3 @@ Group 1 corrects a direct contradiction of a stated rule and needs no new decisi
    - Q-07, Q-18
 4. **Scope decision:** C-10 (Product 3D and isolation of the three Babylon environments).
 5. **Data-level permission rule:** C-09 (TR-30).
-6. **Confirmation of the OD-Q33 interpretation:** two Primary placements of the **same** `skuId` in one Zone count as one Primary SKU. This is the current behaviour.

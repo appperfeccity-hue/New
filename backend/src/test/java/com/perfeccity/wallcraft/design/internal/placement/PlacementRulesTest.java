@@ -67,4 +67,61 @@ class PlacementRulesTest {
         assertThat(PlacementRules.completeness(zones, List.of(primary("A", "Z1", "P1"), primary("A", "Z2", "P1"))))
                 .isEmpty();
     }
+
+    // ---- OD-Q33 clarification (2026-12-04): Primary placement cardinality per Zone, required regression set.
+
+    @org.junit.jupiter.api.Nested
+    class OdQ33PlacementCardinality {
+
+        @Test
+        void case1_onePrimaryPlacementInAZoneIsAccepted() {
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A")))).isEmpty();
+        }
+
+        @Test
+        void case2_twoPrimaryPlacementsWithTheSameSkuInOneZoneAreRejected() {
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A"), primary("A", "Z1", "PANEL-A"))))
+                    .singleElement().asString().contains("Zone A/Z1 has 2 Primary placements");
+        }
+
+        @Test
+        void case3_twoPrimaryPlacementsWithDifferentSkusInOneZoneAreRejected() {
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A"), primary("A", "Z1", "PANEL-B"))))
+                    .singleElement().asString().contains("Zone A/Z1 has 2 Primary placements");
+        }
+
+        @Test
+        void case4_sameSkuReusedAcrossTwoZonesIsAccepted() {
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A"), primary("A", "Z2", "PANEL-A"))))
+                    .isEmpty();
+        }
+
+        @Test
+        void case5_threeDistinctPrimarySkusAcrossALayoutAreAccepted() {
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A"), primary("A", "Z2", "PANEL-B"),
+                    primary("A", "Z3", "PANEL-C")))).isEmpty();
+        }
+
+        @Test
+        void case6_fourDistinctPrimarySkusAcrossALayoutAreRejected() {
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A"), primary("A", "Z2", "PANEL-B"),
+                    primary("A", "Z3", "PANEL-C"), primary("A", "Z4", "PANEL-D"))))
+                    .singleElement().asString().contains("4 distinct Primary SKUs");
+        }
+
+        @Test
+        void case7_publicationWithAnEmptyPrimaryZoneIsRejected() {
+            List<ZoneKey> zones = List.of(new ZoneKey("A", "Z1"), new ZoneKey("A", "Z2"));
+            assertThat(PlacementRules.completeness(zones, List.of(primary("A", "Z1", "PANEL-A"))))
+                    .singleElement().asString().contains("Zone A/Z2 has no Primary placement");
+        }
+
+        @Test
+        void separateValidations_bothViolationsAreReportedIndependently() {
+            // A duplicate placement in one Zone and a fourth distinct skuId are two separate violations.
+            assertThat(PlacementRules.check(List.of(primary("A", "Z1", "PANEL-A"), primary("A", "Z1", "PANEL-A"),
+                    primary("A", "Z2", "PANEL-B"), primary("A", "Z3", "PANEL-C"), primary("A", "Z4", "PANEL-D"))))
+                    .hasSize(2);
+        }
+    }
 }

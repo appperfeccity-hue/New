@@ -41,29 +41,49 @@ and A-17, and removes the configurable counting basis (`wallcraft.rules.layout-p
 
 | Rule | Decision |
 |---|---|
-| Primary SKU per Zone | Exactly 1 |
-| Empty Zone | Not permitted in a published design |
-| Maximum distinct Primary SKUs per Layout | 3 |
-| Reuse of a Primary SKU across Zones | Permitted |
+| Primary placements per Zone | Maximum 1 |
+| Every Zone at publication | Exactly 1 Primary placement; an empty Zone is not permitted in a published design |
+| Distinct Primary `skuId`s per Layout | Maximum 3 |
+| Same `skuId` across different Zones | Allowed |
+| Same `skuId` twice in one Zone | **Rejected** |
+| Different `skuId`s in one Zone | Rejected |
+| Consultant project | Must preserve exactly 1 Primary placement per Zone |
 | Maximum Zones per Layout | 5 |
 | Primary SKU identity | `skuId` |
+
+**Clarification (owner decision, 2026-12-04).** The Zone rule is based on Primary **placement cardinality**, not on
+distinct SKU identity. Two Primary placements in one Zone are rejected even when both reference the same `skuId`.
+The one-placement-per-Zone limit and the three-distinct-`skuId`-per-Layout limit are separate validations and are
+reported separately.
 
 Validation levels, as implemented:
 
 | Level | When | Rule enforced | Code | Tests |
 |---|---|---|---|---|
-| A. Placement | Designer adds or changes a placement | At most one Primary `skuId` per Zone; at most 3 distinct Primary `skuId`s per Layout; SKU must be active and permitted for the classification; position inside the Zone | `PlacementRules.check`, `DesignService.validatePlacement`, `SkuAssociationValidator` | `PlacementRulesTest` (level A), `WallcraftFlowIntegrationTest.designToProjectToTps` |
+| A. Placement | Designer adds or changes a placement | At most one Primary placement per Zone (same `skuId` included); at most 3 distinct Primary `skuId`s per Layout; SKU must be active and permitted for the classification; position inside the Zone | `PlacementRules.check`, `DesignService.validatePlacement`, `SkuAssociationValidator` | `PlacementRulesTest` (level A), `WallcraftFlowIntegrationTest.designToProjectToTps` |
 | B. Publication | Designer publishes | All of level A again, **plus every Zone holds a Primary SKU**, geometry validated, 1–5 Zones per Layout, Reference BOM valid | `PublicationPolicy.structuralBlockers`, `PlacementRules.completeness`, `DesignService.publicationBlockers` | `PlacementRulesTest` (level B), integration test (publication blocked with an empty Zone and an OPTION-only Zone, then allowed) |
-| C. Project | Consultant changes a placement; Actual BOM validate/approve | Every Zone keeps exactly one Primary; at most 3 distinct Primary `skuId`s per Layout; position stays inside the source Zone; no Zone, Layout or placement can be created or removed by the Consultant | `ActualPlacementRules`, `ProjectService.configurePlacement`, `ProjectService.requireValid` | `ActualPlacementRulesTest`, integration test (out-of-Zone move rejected) |
+| C. Project | Consultant changes a placement; Actual BOM validate/approve | Every Zone keeps exactly one Primary placement; at most 3 distinct Primary `skuId`s per Layout; position stays inside the source Zone; no Zone, Layout or placement can be created or removed by the Consultant | `ActualPlacementRules`, `ProjectService.configurePlacement`, `ProjectService.requireValid` | `ActualPlacementRulesTest`, integration test (out-of-Zone move rejected) |
 
-BOM validation (`BomValidator`) checks PrimaryAnchor relationships and BOM-line combination rules on its own. It
-also counts owning Primary lines per Zone and per Layout using the same distinct-`skuId` basis. It is **not** the
-authority for Zone completeness: a BOM that does not mention every Zone is not rejected for that reason
-(`BomValidatorTest.bomValidationIsNotTheAuthorityForZoneCompleteness`).
+BOM validation (`BomValidator`) checks PrimaryAnchor relationships and BOM-line combination rules on its own. It is
+**not** the authority for Zone completeness or for placement cardinality: a BOM that does not mention every Zone is
+not rejected for that reason (`BomValidatorTest.bomValidationIsNotTheAuthorityForZoneCompleteness`). On BOM lines it
+still rejects two different Primary `skuId`s in one Zone and more than three distinct Primary `skuId`s per Layout. It
+does not reject two Primary BOM lines of the same `skuId` in one Zone, because BOM lines record quantities, not
+placements. This BOM-line behaviour is unchanged and is not decided by the clarification.
 
-Interpretation note, for the owner to confirm: "exactly one Primary SKU" is applied to the `skuId`. Two Primary
-placements of the **same** `skuId` in one Zone count as one Primary SKU and are accepted. Two different `skuId`s are
-rejected.
+Regression tests for the clarification (all passing):
+
+| # | Case | Expected | Test |
+|---|---|---|---|
+| 1 | One Primary placement in a Zone | PASS | `PlacementRulesTest.OdQ33PlacementCardinality.case1…` |
+| 2 | Two placements, identical `skuId`, one Zone | FAIL | `…case2…`; integration (`designToProjectToTps`, 422) |
+| 3 | Two placements, different `skuId`s, one Zone | FAIL | `…case3…`; integration (422) |
+| 4 | Same `skuId` reused across two Zones | PASS | `…case4…`; integration (Z2 reuses Z1's Primary) |
+| 5 | Three distinct Primary SKUs in a Layout | PASS | `…case5…` |
+| 6 | Four distinct Primary SKUs in a Layout | FAIL | `…case6…` |
+| 7 | Publication with an empty Primary Zone | FAIL | `…case7…`; integration (publication blocked, 422) |
+| 8 | Consultant modification introducing duplicate Primary placements | FAIL | `ActualPlacementRulesTest.case8…`; integration (no project endpoint creates a placement: 404/405) |
+| — | Both limits violated at once | Two separate violations | `…separateValidations_bothViolationsAreReportedIndependently` |
 
 ---
 
