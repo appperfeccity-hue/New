@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 8) | G2 Product Truth role amendment drafted for approval (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`). It raises open questions G2-R5b, G2-R9 (BOM "exactly one" vs. frozen OD-Q33 "at most one") and G2-R10. Status counts unchanged. No code change. |
 | 1.1 (rev. 7) | OD-C12 decisions 5–7 recorded (placement counts PANEL role only; existing SKU roles by product function, owner-verified; role applies to PRIMARY-class SKUs only). G2 dependency list (G2-R1 to G2-R8) and migration requirements defined. New finding **F-13**: placement rules count every PRIMARY placement, connectors and trims included → BR-90, BR-91 and Q-33a/OD-Q33 change from PASS to FAIL. No code change. |
 | 1.1 (rev. 6) | OI-C12 resolved by owner decision OD-C12; A-18 superseded; C-12 blocked on the G2 Product Truth role. F-12, BR-96a and AC-35 stay FAIL until implemented. No code change. |
 | 1.1 (rev. 5) | Owner reclassification: the anchor bypass is a **validation defect (F-12)**, not an exception. OD-Q33 BOM enforcement → FAIL. OI-C12 investigation added (`docs/decisions/oi-c12-investigation.md`). No code change. |

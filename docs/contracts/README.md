@@ -7,6 +7,7 @@ Machine-readable contracts live in the repository's top-level `contracts/` folde
 | G1 MVP Business Workflow & Developer Specification v1.0 | not in repository | **Not supplied** (Q-26). Governing functional architecture. |
 | G2 Implementation Contract Specification v1.0 | not in repository | **Not supplied** (Q-26). Governing implementation contract. |
 | G3 Canonical Parameter Dictionary v1.0 (frozen) | `contracts/parameter-dictionary/` | **Not supplied.** `cpd-v1.0.json` is a developer **placeholder**, not the production parameter contract. |
+| G2 amendment: Primary Product Role (`PANEL` / `SUPPORTING_PRODUCT`) | `docs/contracts/g2-amendment-primary-product-role-v1.0.md` | **DRAFT, awaiting owner approval.** Implements OD-C12 in contract form. Not an approved contract; no code may change on it yet. |
 | API contracts | `contracts/api-contracts/` | Empty. Blocked on the G2 signatures (Q-26). |
 | Architecture contracts | `contracts/architecture-contracts/` | Empty. The module dependency contract is enforced by code (`package-info.java` + `ArchitectureTest`). |
 

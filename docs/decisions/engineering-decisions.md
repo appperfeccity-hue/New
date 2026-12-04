@@ -389,6 +389,17 @@ count **every** PRIMARY placement. Because connector and trim SKUs are permitted
 This contradicts decision 5. It is recorded as **F-13 (FAIL)** and, like F-12, is fixed under C-12 once G2 carries
 the role. No code is changed now.
 
+### Contract amendment draft
+
+The G2 amendment that carries G2-R1 to G2-R8 is drafted in
+`docs/contracts/g2-amendment-primary-product-role-v1.0.md` (DRAFT, awaiting owner approval). Developer review added
+seven revision proposals (REV-1 to REV-7) and three open questions: **G2-R9**, **G2-R10** and **G2-R5b**.
+
+**G2-R9 matters most.** The invariant "exactly one PANEL-role PRIMARY line per Zone" (decision 4 above, and §7.1 of
+the owner draft) conflicts with the frozen OD-Q33 BOM extension. That extension says BOM validation allows at most one
+PRIMARY line per Zone and is never the authority for Zone completeness. This register does not resolve the conflict.
+The draft proposes "at most one" so that OD-Q33 is not modified, and asks the owner to confirm.
+
 ### Status after the additional decisions
 
 | Item | Status |
@@ -398,7 +409,7 @@ the role. No code is changed now.
 | Decision 5: placement role interpretation | APPROVED |
 | Decision 6: existing SKU role assignment | APPROVED |
 | Decision 7: role applicability | APPROVED |
-| G2 Product Truth contract update (G2-R1 to G2-R8) | PENDING |
+| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`), awaiting approval; G2-R5, G2-R5b, G2-R9, G2-R10, MIG-01, MIG-02 open |
 | C-12 implementation (BOM and placement) | BLOCKED on G2 |
 | F-12 | OPEN (FAIL) until implementation and regression tests are complete |
 | F-13 | OPEN (FAIL), new |
