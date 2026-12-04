@@ -213,7 +213,8 @@ role, never because they carry a PrimaryAnchorID.**
 | Furniture | ADD-ON | Independent product | No |
 
 Binding invariants:
-- exactly one PANEL-role PRIMARY line per Zone;
+- ~~exactly one PANEL-role PRIMARY line per Zone;~~ **corrected by G2-R9 (approved 2026-12-04): at most one
+  PANEL-role PRIMARY BOM line per Zone; BOM validation does not determine Zone completeness (see below);**
 - at most three distinct Primary panel `skuId`s per Layout;
 - one Primary BOM line may carry a quantity greater than one;
 - supporting products must reference their owning Primary;
@@ -397,8 +398,29 @@ seven revision proposals (REV-1 to REV-7) and three open questions: **G2-R9**, *
 
 **G2-R9 matters most.** The invariant "exactly one PANEL-role PRIMARY line per Zone" (decision 4 above, and §7.1 of
 the owner draft) conflicts with the frozen OD-Q33 BOM extension. That extension says BOM validation allows at most one
-PRIMARY line per Zone and is never the authority for Zone completeness. This register does not resolve the conflict.
-The draft proposes "at most one" so that OD-Q33 is not modified, and asks the owner to confirm.
+PRIMARY line per Zone and is never the authority for Zone completeness. The owner resolved this on 2026-12-04 by approving
+"at most one" (see G2-R9 below).
+
+### G2-R9: BOM cardinality wording (APPROVED 2026-12-04)
+
+**Decision: APPROVED (REV-1 / G2-R9).** The BOM rule is **at most one**, not exactly one. Approved wording:
+
+> Each Zone may contain at most one PANEL-role PRIMARY BOM line. BOM validation must reject multiple PANEL-role
+> PRIMARY BOM lines within the same Zone. Supporting products are excluded from this cardinality count based on their
+> authoritative Product Truth role.
+>
+> BOM validation does not determine Zone completeness. Whether every Zone contains a Primary placement is governed
+> exclusively by Design and Project validation.
+
+1. During BOM validation a Zone may have zero or one PANEL-role PRIMARY BOM line.
+2. Two PANEL-role PRIMARY BOM lines in the same Zone are rejected.
+3. Supporting-product lines are excluded from Primary cardinality counting by their Product Truth role.
+4. A single Primary BOM line may carry a quantity greater than one.
+5. BOM validation does not determine whether every Zone has a Primary.
+6. Zone completeness remains the responsibility of Design and Project validation.
+
+This preserves frozen OD-Q33 and corrects the "exactly one" invariant in decision 4. No implementation authorization
+is granted.
 
 ### Status after the additional decisions
 
@@ -409,7 +431,10 @@ The draft proposes "at most one" so that OD-Q33 is not modified, and asks the ow
 | Decision 5: placement role interpretation | APPROVED |
 | Decision 6: existing SKU role assignment | APPROVED |
 | Decision 7: role applicability | APPROVED |
-| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`), awaiting approval; G2-R5, G2-R5b, G2-R9, G2-R10, MIG-01, MIG-02 open |
+| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`), awaiting approval |
+| G2-R9 (BOM at most one; completeness stays with Design/Project) | **APPROVED** 2026-12-04 |
+| G2-R5, G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
+| REV-2 to REV-7 | No approval granted |
 | C-12 implementation (BOM and placement) | BLOCKED on G2 |
 | F-12 | OPEN (FAIL) until implementation and regression tests are complete |
 | F-13 | OPEN (FAIL), new |

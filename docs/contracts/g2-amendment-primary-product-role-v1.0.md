@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 (revision 1: owner draft with developer review incorporated) |
+| **Version** | 1.0 (revision 2: REV-1 / G2-R9 approved 2026-12-04; all other items open) |
 | **Status** | **DRAFT — OWNER APPROVAL REQUIRED** |
 | **Contract dependency** | G2 Implementation Contract Specification v1.0, Product Truth section |
 | **Related owner decisions** | OD-C12 decisions 1–7 (binding) |
@@ -24,7 +24,7 @@ rejects each one in Section 13.3. No REV fills an open question with a default.
 
 | REV | Section | Issue found | Proposed handling |
 |---|---|---|---|
-| REV-1 | 7.1 | The draft requires "exactly one PANEL-role PRIMARY BOM line per Zone when the BOM is required to be complete". The frozen OD-Q33 BOM extension states that BOM validation is **at most one** PRIMARY line per Zone and is **never** the authority for Zone completeness, which belongs to Design/Project validation. "Exactly one" in a BOM rule would make BOM Calculation enforce completeness, i.e. modify OD-Q33. OD-C12 decision 4's invariant list also says "exactly one", so the same wording conflict exists in the decision register. | Proposed text keeps OD-Q33 as frozen: **at most one** PANEL-role PRIMARY line per Zone in a BOM; completeness enforced by Design/Project. Confirmation requested as **G2-R9**. |
+| REV-1 ✅ APPROVED | 7.1 | The draft requires "exactly one PANEL-role PRIMARY BOM line per Zone when the BOM is required to be complete". The frozen OD-Q33 BOM extension states that BOM validation is **at most one** PRIMARY line per Zone and is **never** the authority for Zone completeness, which belongs to Design/Project validation. "Exactly one" in a BOM rule would make BOM Calculation enforce completeness, i.e. modify OD-Q33. OD-C12 decision 4's invariant list also says "exactly one", so the same wording conflict exists in the decision register. | Proposed text keeps OD-Q33 as frozen: **at most one** PANEL-role PRIMARY line per Zone in a BOM; completeness enforced by Design/Project. Confirmation requested as **G2-R9**. |
 | REV-2 | 6.4 | "Permitted replacement" refers to variant replacement, which is currently developer assumption A-11 (BR-51, REQUIRES APPROVAL). The amendment must not approve A-11 by implication. | Text clarifies that replacement rules are not defined or approved here. |
 | REV-3 | 6.1 | The draft shows supporting products placed in a Zone but does not say whether supporting products may be placed geometrically at all, or whether such a placement requires a PANEL placement in the same Zone. | Recorded as open question **G2-R10**. No rule is proposed. |
 | REV-4 | 10 | A role must also be set or cleared when a SKU's **permitted classifications** change (PRIMARY added or removed). The draft's change-control list does not cover this. | Added to G2-R5 as sub-question **G2-R5b**. Left open. |
@@ -196,15 +196,27 @@ Both BOMs apply identical role-based validation.
 
 Only PANEL-role PRIMARY lines count under OD-Q33.
 
-**[REV-1] Proposed text (replacing the draft's "exactly one … when the relevant BOM is required to be complete"):**
-Each Zone has **at most one** PANEL-role PRIMARY BOM line. A second PANEL-role PRIMARY line in the same Zone is
-rejected, even for the same `skuId`. BOM validation is not the authority for Zone completeness; completeness is
-enforced by Design publication and Project configuration (OD-Q33, frozen). Confirmation requested as **G2-R9**.
+**[REV-1 / G2-R9: APPROVED by the owner, 2026-12-04. Approved wording, binding:]**
 
-A single Primary BOM line may carry a quantity greater than one.
+> Each Zone may contain at most one PANEL-role PRIMARY BOM line. BOM validation must reject multiple PANEL-role
+> PRIMARY BOM lines within the same Zone. Supporting products are excluded from this cardinality count based on their
+> authoritative Product Truth role.
+>
+> BOM validation does not determine Zone completeness. Whether every Zone contains a Primary placement is governed
+> exclusively by Design and Project validation.
 
-Supporting products are excluded from Primary cardinality counting **because of their Product Truth role, never
-because of their anchor.**
+Binding consequences:
+
+1. During BOM validation a Zone may have zero or one PANEL-role PRIMARY BOM line.
+2. Two PANEL-role PRIMARY BOM lines in the same Zone are rejected (even for the same `skuId`).
+3. Supporting-product lines are excluded from Primary cardinality counting by their Product Truth role, never by
+   their anchor.
+4. A single Primary BOM line may carry a quantity greater than one.
+5. BOM validation does not determine whether every Zone has a Primary.
+6. Zone completeness remains the responsibility of Design and Project validation.
+
+This replaces the draft wording "exactly one … when the relevant BOM is required to be complete". It preserves frozen
+OD-Q33 and gives BOM validation no completeness responsibility.
 
 ### 7.2 Supporting-product validation
 
@@ -360,7 +372,7 @@ The Product Truth role implementation cannot be accepted until:
 | G2-R6 | Do placement and BOM counting use PANEL-role SKUs only? | APPROVE | |
 | G2-R7 | Must supporting products reference their Primary in the same Zone? | APPROVE | |
 | G2-R8 | Does `installation_product` keep its existing meaning? | APPROVE | |
-| G2-R9 | BOM rule is **at most one** PANEL-role PRIMARY line per Zone; Zone completeness stays with Design/Project, as frozen in OD-Q33 [REV-1] | APPROVE (keeps OD-Q33 unchanged) | |
+| G2-R9 | BOM rule is **at most one** PANEL-role PRIMARY line per Zone; Zone completeness stays with Design/Project, as frozen in OD-Q33 [REV-1] | APPROVE (keeps OD-Q33 unchanged) | **APPROVED 2026-12-04** (wording in §7.1) |
 | G2-R10 | May supporting products be placed geometrically, and if so must their Zone hold a PANEL placement? [REV-3] | **OWNER DECISION REQUIRED (kept open)** | |
 
 ### 13.2 Migration questions (kept open; no default may be assumed)
@@ -374,7 +386,7 @@ The Product Truth role implementation cannot be accepted until:
 
 | REV | Accept / Reject |
 |---|---|
-| REV-1 (§7.1, at most one; links G2-R9) | |
+| REV-1 (§7.1, at most one; links G2-R9) | **Accepted 2026-12-04** |
 | REV-2 (§6.4, replacement rules not approved here) | |
 | REV-3 (§6.1, supporting placements; links G2-R10) | |
 | REV-4 (§10, permitted-classification changes; links G2-R5b) | |
@@ -387,6 +399,10 @@ The Product Truth role implementation cannot be accepted until:
 Approval of this amendment establishes the Product Truth role contract for implementation. It does not establish
 overall G2 completion and does not authorize implementation of unresolved provisions (G2-R5, G2-R5b, G2-R10, MIG-01,
 MIG-02).
+
+**Approval progress (2026-12-04):** only REV-1 / G2-R9 is approved. G2-R1 to G2-R8 carry proposed positions but no
+recorded owner decision in this register. G2-R5, G2-R5b, G2-R10, MIG-01 and MIG-02 are open. REV-2 to REV-7 have no
+approval. No implementation authorization is granted.
 
 - OD-Q33 remains frozen.
 - OD-C12 remains binding.
