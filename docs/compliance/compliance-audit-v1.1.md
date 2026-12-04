@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 11) | G2-R5 approved: Admin only; role assigned before first published-Design use; immutable once referenced in a published Design; no override. Observation recorded (not decided): SKUs entering a project only through Consultant replacement (A-11) are not covered by the trigger. G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open. Status counts unchanged. No code change. |
 | 1.1 (rev. 10) | G2-R1–R4 and G2-R6–R8 approved as proposed. G2-R5 (role assignment authority and immutability) stays OPEN, with G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7. Status counts unchanged. No code change. |
 | 1.1 (rev. 9) | G2-R9 approved: BOM validation allows **at most one** PANEL-role PRIMARY line per Zone and does not determine Zone completeness (Design/Project only). OD-Q33 preserved. G2-R5, G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 stay open. Status counts unchanged. No code change. |
 | 1.1 (rev. 8) | G2 Product Truth role amendment drafted for approval (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`). It raises open questions G2-R5b, G2-R9 (BOM "exactly one" vs. frozen OD-Q33 "at most one") and G2-R10. Status counts unchanged. No code change. |

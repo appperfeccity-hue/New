@@ -434,9 +434,25 @@ is granted.
 | G2-R7 | A supporting product anchors to its owning PANEL-role Primary in the same Zone |
 | G2-R8 | `installation_product` keeps its existing meaning |
 
-**G2-R5 is OPEN.** No proposal was recorded, so none is approved. The open question is: who may assign or change a
-SKU's role, and when does the role become immutable (for example, once the SKU is referenced by a published design or
-a protected Actual BOM)? No implementation authorization is granted.
+G2-R5 was decided separately (below).
+
+### G2-R5: Product Role authority and immutability (APPROVED 2026-12-04)
+
+1. **Authority.** Admin is the only role authorized to assign or change a SKU's Product Role. No Designer, Consultant
+   or other module may modify it.
+2. **Initial assignment.** Admin must assign the role before the SKU is used in a published Design. It is not
+   required at SKU creation.
+3. **Immutability trigger.** Once a SKU is referenced in a published Design, its role becomes immutable.
+4. **After publication.** Role changes are rejected. No post-publication override or exception workflow is authorized.
+5. **Ownership.** Product Truth remains the sole authority and persistence owner of the role.
+
+Scope: G2-R5 only. G2-R5b (role when a SKU gains or loses PRIMARY permission), G2-R10, MIG-01, MIG-02 and REV-2 to
+REV-7 remain OPEN. This is an owner decision, not implementation authorization.
+
+**Observation (not decided).** Under assumption A-11 (`VariantSelectionPolicy`, REQUIRES APPROVAL) a Consultant may
+replace a placed SKU with another ACTIVE variant. That SKU can enter a project, a protected Actual BOM or a TPS without
+being referenced in any published Design. G2-R5 does not say whether its role is then mutable, or must be assigned
+before that first project use. Left for the owner; the trigger is not extended by assumption.
 
 ### Status after the additional decisions
 
@@ -447,9 +463,10 @@ a protected Actual BOM)? No implementation authorization is granted.
 | Decision 5: placement role interpretation | APPROVED |
 | Decision 6: existing SKU role assignment | APPROVED |
 | Decision 7: role applicability | APPROVED |
-| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`). **G2-R1–R4 and G2-R6–R8 APPROVED** 2026-12-04; G2-R5 OPEN |
+| G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`). **G2-R1 to G2-R8 APPROVED** 2026-12-04 (G2-R5 decided separately); not yet reconciled into G2 |
 | G2-R9 (BOM at most one; completeness stays with Design/Project) | **APPROVED** 2026-12-04 |
-| G2-R5, G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
+| G2-R5 | **APPROVED** 2026-12-04: Admin only; immutable once referenced in a published Design |
+| G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
 | REV-2 to REV-7 | No approval granted |
 | C-12 implementation (BOM and placement) | BLOCKED on G2 |
 | F-12 | OPEN (FAIL) until implementation and regression tests are complete |
