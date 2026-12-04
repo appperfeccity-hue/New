@@ -1,0 +1,52 @@
+# Local stack: PostgreSQL + MinIO (S3-compatible) + WallCraft OS.
+#   docker compose -f docker/docker-compose.yml up --build
+# Then open http://localhost:8080 (dev users: admin/admin, designer/designer, consultant/consultant).
+name: wallcraft
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: wallcraft
+      POSTGRES_USER: wallcraft
+      POSTGRES_PASSWORD: wallcraft
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wallcraft"]
+      interval: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: wallcraft
+      MINIO_ROOT_PASSWORD: wallcraft-secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_started }
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      WALLCRAFT_DB_URL: jdbc:postgresql://postgres:5432/wallcraft
+      WALLCRAFT_DB_USER: wallcraft
+      WALLCRAFT_DB_PASSWORD: wallcraft
+      WALLCRAFT_STORAGE_TYPE: s3
+      WALLCRAFT_S3_ENDPOINT: http://minio:9000
+      WALLCRAFT_S3_BUCKET: wallcraft
+      WALLCRAFT_S3_REGION: us-east-1
+      WALLCRAFT_S3_ACCESS_KEY: wallcraft
+      WALLCRAFT_S3_SECRET_KEY: wallcraft-secret
+      WALLCRAFT_S3_PATH_STYLE: "true"
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata:
+  miniodata:

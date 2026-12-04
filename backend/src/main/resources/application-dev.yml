@@ -3,9 +3,6 @@ spring:
   flyway:
     locations: classpath:db/migration,classpath:db/sampledata
 wallcraft:
-  storage:
-    type: filesystem
-    local-root: ./data/storage
   security:
     bootstrap-users:
       - { username: admin, password: admin, display-name: "Product Admin", role: ADMIN }

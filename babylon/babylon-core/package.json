@@ -1,0 +1,35 @@
+{
+  "name": "@wallcraft/babylon-core",
+  "version": "1.0.0",
+  "description": "Stateless Babylon.js rendering primitives shared by the WallCraft OS workspaces. No business rules.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "source": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./pure": {
+      "types": "./dist/pure.d.ts",
+      "source": "./src/pure.ts",
+      "default": "./dist/pure.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@babylonjs/core": "^8.4.0"
+  },
+  "devDependencies": {
+    "@babylonjs/core": "^8.4.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

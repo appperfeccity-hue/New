@@ -9,3 +9,4 @@ dist/
 /data/
 backend/data/
 frontend/src/generated/
+.wallcraft-storage/

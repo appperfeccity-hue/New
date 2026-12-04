@@ -1,0 +1,19 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.perfeccity.wallcraft.infrastructure`
+|Spring components
+|* `c.p.w.i.api.ObjectStorageApi` -- One S3-compatible object store with controlled module-level access (S2 §14, DR-40 to DR-47).  
++
+Every object belongs to exactly one `c.p.w.i.api.ObjectStorageApi.StorageOwner`. Infrastructure provides connectivity only; ownership remains with the owning module. A call made on behalf of an owner from code that does not belong to that owner's module is refused (DR-46).
+* `c.p.w.i.api.PdfRenderingApi` (via `c.p.w.i.internal.pdf.OpenPdfRenderer` -- OpenPDF-based implementation of the technical PDF rendering service.)
+|Properties
+|* `wallcraft.storage.access-key` -- `java.lang.String`
+* `wallcraft.storage.bucket` -- `java.lang.String`
+* `wallcraft.storage.endpoint` -- `java.lang.String`
+* `wallcraft.storage.local-root` -- `java.lang.String`
+* `wallcraft.storage.path-style-access` -- `java.lang.Boolean`, default `false`
+* `wallcraft.storage.region` -- `java.lang.String`
+* `wallcraft.storage.secret-key` -- `java.lang.String`
+* `wallcraft.storage.type` -- `java.lang.String`
+|===

@@ -1,0 +1,9 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.perfeccity.wallcraft.bomcalculation`
+|Spring components
+|_Services_
+
+* `c.p.w.b.api.BomCalculationApi` (via `c.p.w.b.internal.comparison.BomCalculationService` -- Stateless implementation of the BOM Calculation API. Holds no BOM and persists nothing.)
+|===
