@@ -1,10 +1,12 @@
-# Engineering decisions (implementation defaults)
+# Engineering decisions: provisional developer defaults (NOT APPROVED)
 
-Specification v1.4 §13 leaves several engineering decisions **Open**. To build a working system, the implementation uses the defaults below.
+> **Status: provisional. Every value below REQUIRES APPROVAL.** Specification v1.4 §13 lists these items as **Open**, and §16 says development of an affected area must not start until they are closed. The values here were chosen by the developer. They are **not** business rules or approved architecture decisions.
+>
+> Each item's classification (already specified / engineering detail / requires architecture approval / requires business or contract approval) is in `docs/compliance/compliance-audit-v1.0.md` §7. The full register of developer assumptions (A-01 to A-27) is in §6 of the same document.
 
-Each default is isolated in one place, so it can be changed when the decision is formally closed.
+Each default is isolated in one place, so it can be replaced when the decision is formally closed.
 
-| ID | Decision | Implemented default | Where |
+| ID | Decision | Provisional developer default (requires approval) | Where |
 |---|---|---|---|
 | ED-01 | Modulith version and empty `allowedDependencies` | Spring Modulith **1.4.14**. Verified: the annotation default is an "open" token, and an explicit `{}` means *no dependencies allowed*. `security` and `infrastructure` therefore declare `{}`. | `*/package-info.java`, `ArchitectureTest` |
 | ED-02 | Precision model | Integer **micrometres** (1 mm = 1000 units), using `long` coordinates | `PrecisionModel` |
