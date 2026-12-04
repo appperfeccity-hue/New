@@ -8,13 +8,17 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Primary SKU count rules for placements (approved, OD-1.4): at most one Primary SKU per Zone (BR-90) and at most
- * three Primary SKUs per wall Layout (BR-91). Whether a Zone may have zero Primary SKUs is open (Q-33a) and is not
- * enforced; the layout counting basis is configurable (Q-33b).
+ * Primary SKU rules for Design placements. Owner decision OD-Q33 (2026-12-04, closes Q-33 and BR-92):
+ * <ul>
+ *   <li>Each Zone holds exactly one Primary SKU, identified by {@code skuId} (BR-90, OD-Q33).</li>
+ *   <li>A Layout holds at most three distinct Primary {@code skuId}s (BR-91, OD-Q33).</li>
+ *   <li>The same Primary {@code skuId} may be reused across Zones (BR-92, OD-Q33).</li>
+ * </ul>
+ * Validation level A (placement) uses {@link #check}; level B (publication) also uses {@link #completeness}.
  */
 public final class PlacementRules {
 
-    public static final int MAX_PRIMARY_PER_LAYOUT = 3;
+    public static final int MAX_DISTINCT_PRIMARY_PER_LAYOUT = 3;
 
     private PlacementRules() {
     }
@@ -22,35 +26,50 @@ public final class PlacementRules {
     public record PlacementFact(String layoutLabel, String zoneLabel, String skuId, String classification) {
     }
 
-    public static List<String> check(List<PlacementFact> placements, boolean distinctSkuBasis) {
+    public record ZoneKey(String layoutLabel, String zoneLabel) {
+    }
+
+    /** Level A: no Zone exceeds one Primary SKU and no Layout exceeds three distinct Primary SKU ids. */
+    public static List<String> check(List<PlacementFact> placements) {
         Map<String, Set<String>> zonePrimaries = new TreeMap<>();
         Map<String, Set<String>> layoutDistinct = new TreeMap<>();
-        Map<String, Integer> layoutLines = new TreeMap<>();
         for (PlacementFact p : placements) {
             if (!"PRIMARY".equals(p.classification())) {
                 continue;
             }
             zonePrimaries.computeIfAbsent(p.layoutLabel() + "/" + p.zoneLabel(), k -> new HashSet<>()).add(p.skuId());
             layoutDistinct.computeIfAbsent(p.layoutLabel(), k -> new HashSet<>()).add(p.skuId());
-            layoutLines.merge(p.layoutLabel(), 1, Integer::sum);
         }
         List<String> v = new ArrayList<>();
         zonePrimaries.forEach((zone, skus) -> {
             if (skus.size() > 1) {
-                v.add("Zone " + zone + " has " + skus.size() + " Primary SKUs; a single Zone allows only one (BR-90)");
+                v.add("Zone " + zone + " has " + skus.size() + " Primary SKUs; a Zone allows exactly one (BR-90, OD-Q33)");
             }
         });
-        Map<String, Integer> counts = new TreeMap<>();
-        if (distinctSkuBasis) {
-            layoutDistinct.forEach((k, s) -> counts.put(k, s.size()));
-        } else {
-            counts.putAll(layoutLines);
+        layoutDistinct.forEach((layout, skus) -> {
+            if (skus.size() > MAX_DISTINCT_PRIMARY_PER_LAYOUT) {
+                v.add("Layout " + layout + " has " + skus.size() + " distinct Primary SKUs; the maximum is "
+                        + MAX_DISTINCT_PRIMARY_PER_LAYOUT + " (BR-91, OD-Q33)");
+            }
+        });
+        return v;
+    }
+
+    /** Level B: every Zone of the design holds a Primary SKU; an empty Zone cannot be published (OD-Q33). */
+    public static List<String> completeness(List<ZoneKey> zones, List<PlacementFact> placements) {
+        Set<String> withPrimary = new HashSet<>();
+        for (PlacementFact p : placements) {
+            if ("PRIMARY".equals(p.classification())) {
+                withPrimary.add(p.layoutLabel() + "/" + p.zoneLabel());
+            }
         }
-        counts.forEach((layout, count) -> {
-            if (count > MAX_PRIMARY_PER_LAYOUT) {
-                v.add("Layout " + layout + " has " + count + " Primary SKUs; the maximum is " + MAX_PRIMARY_PER_LAYOUT + " (BR-91)");
+        List<String> v = new ArrayList<>();
+        for (ZoneKey z : zones) {
+            String key = z.layoutLabel() + "/" + z.zoneLabel();
+            if (!withPrimary.contains(key)) {
+                v.add("Zone " + key + " has no Primary SKU; every Zone must hold exactly one before publication (OD-Q33)");
             }
-        });
+        }
         return v;
     }
 }

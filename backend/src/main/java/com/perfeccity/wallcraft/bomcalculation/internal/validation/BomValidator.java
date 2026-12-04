@@ -138,14 +138,12 @@ public class BomValidator {
                 .toList();
         Map<String, Set<String>> perZone = new TreeMap<>();
         Map<String, Set<String>> perLayoutDistinct = new TreeMap<>();
-        Map<String, Integer> perLayoutLines = new TreeMap<>();
         for (Line l : primaries) {
             if (l.zoneRef() != null) {
                 perZone.computeIfAbsent(l.layoutRef() + "/" + l.zoneRef(), k -> new HashSet<>()).add(l.skuId());
             }
             if (l.layoutRef() != null) {
                 perLayoutDistinct.computeIfAbsent(l.layoutRef(), k -> new HashSet<>()).add(l.skuId());
-                perLayoutLines.merge(l.layoutRef(), 1, Integer::sum);
             }
         }
         perZone.forEach((zone, skus) -> {
@@ -154,18 +152,12 @@ public class BomValidator {
                         "Zone " + zone + " has " + skus.size() + " Primary SKUs; only one is allowed (BR-90)"));
             }
         });
-        boolean distinct = request.primaryCountBasis() == BomCalculationRequest.PrimaryCountBasis.DISTINCT_SKU;
-        Map<String, Integer> counts = new TreeMap<>();
-        if (distinct) {
-            perLayoutDistinct.forEach((k, s) -> counts.put(k, s.size()));
-        } else {
-            counts.putAll(perLayoutLines);
-        }
-        counts.forEach((layout, count) -> {
-            if (count > MAX_PRIMARY_SKUS_PER_LAYOUT) {
+        // BR-91 / OD-Q33: at most three distinct Primary skuIds per Layout; reuse across Zones is permitted.
+        perLayoutDistinct.forEach((layout, skus) -> {
+            if (skus.size() > MAX_PRIMARY_SKUS_PER_LAYOUT) {
                 v.add(new Violation("LAYOUT_PRIMARY_LIMIT", Level.LAYOUT, layout, null,
-                        "Layout " + layout + " has " + count + (distinct ? " distinct Primary SKUs" : " Primary lines")
-                                + "; maximum is " + MAX_PRIMARY_SKUS_PER_LAYOUT + " (BR-91)"));
+                        "Layout " + layout + " has " + skus.size() + " distinct Primary SKUs; maximum is "
+                                + MAX_PRIMARY_SKUS_PER_LAYOUT + " (BR-91, OD-Q33)"));
             }
         });
     }

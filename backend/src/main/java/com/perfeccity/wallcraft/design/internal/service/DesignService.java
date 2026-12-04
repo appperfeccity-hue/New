@@ -28,7 +28,6 @@ import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi;
 import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi.StorageOwner;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -64,13 +63,11 @@ public class DesignService {
     private final SkuAssociationValidator skuValidator;
     private final ReferenceBomValidation bomValidation;
     private final EntityManager em;
-    private final boolean distinctSkuBasis;
 
     public DesignService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
                          PlacementRepository placements, ReferenceBomLineRepository bomLines, GeometryEngine engine,
                          DxfParser dxfParser, ObjectStorageApi storage, SkuAssociationValidator skuValidator,
-                         ReferenceBomValidation bomValidation, EntityManager em,
-                         @Value("${wallcraft.rules.layout-primary-count-basis:DISTINCT_SKU}") String basis) {
+                         ReferenceBomValidation bomValidation, EntityManager em) {
         this.designs = designs;
         this.layouts = layouts;
         this.zones = zones;
@@ -82,7 +79,6 @@ public class DesignService {
         this.skuValidator = skuValidator;
         this.bomValidation = bomValidation;
         this.em = em;
-        this.distinctSkuBasis = "DISTINCT_SKU".equals(basis);
     }
 
     // ------------------------------------------------------------------ template
@@ -295,7 +291,7 @@ public class DesignService {
             Layout layout = layouts.findById(zone.getLayoutId()).orElseThrow();
             facts.add(new PlacementRules.PlacementFact(layout.getLabel(), zone.getLabel(), candidate.getSkuId(),
                     candidate.getClassification()));
-            v.addAll(PlacementRules.check(facts, distinctSkuBasis));
+            v.addAll(PlacementRules.check(facts));
         }
         if (!v.isEmpty()) {
             throw DesignProblem.rejected("PLACEMENT_INVALID", "The placement violates Design rules", v);
@@ -468,7 +464,14 @@ public class DesignService {
         for (Placement p : designPlacements) {
             skuValidator.check("Placement " + p.getPlacementId(), p.getSkuId(), p.getClassification(), specs, blockers);
         }
-        blockers.addAll(PlacementRules.check(placementFacts(design, null), distinctSkuBasis));
+        // Level B (OD-Q33): the complete design is re-validated, including Zone completeness.
+        List<PlacementRules.PlacementFact> facts = placementFacts(design, null);
+        blockers.addAll(PlacementRules.check(facts));
+        Map<Long, String> layoutLabels = designLayouts.stream()
+                .collect(Collectors.toMap(Layout::getLayoutId, Layout::getLabel));
+        List<PlacementRules.ZoneKey> zoneKeys = zonesByLayout.values().stream().flatMap(List::stream)
+                .map(z -> new PlacementRules.ZoneKey(layoutLabels.get(z.getLayoutId()), z.getLabel())).toList();
+        blockers.addAll(PlacementRules.completeness(zoneKeys, facts));
         if (!lines.isEmpty()) {
             List<DesignCommands.ReferenceBomLineCommand> commands = lines.stream()
                     .map(l -> new DesignCommands.ReferenceBomLineCommand(l.getLineNo(), l.getLayoutId(), l.getZoneId(),

@@ -19,13 +19,6 @@ public class TpsDocument {
     @Column(nullable = false)
     private String title;
 
-    /** Identity of the request subject (configurationDesignId) as supplied in the request — not an association. */
-    @Column(name = "request_subject_id", nullable = false)
-    private String requestSubjectId;
-
-    @Column(name = "protection_reference", nullable = false)
-    private String protectionReference;
-
     @Column(name = "storage_key", nullable = false)
     private String storageKey;
 
@@ -44,12 +37,10 @@ public class TpsDocument {
     protected TpsDocument() {
     }
 
-    public TpsDocument(String documentId, String title, String requestSubjectId, String protectionReference,
-                       String storageKey, String contentType, long sizeBytes, String sha256, Instant generatedAt) {
+    public TpsDocument(String documentId, String title, String storageKey, String contentType, long sizeBytes,
+                       String sha256, Instant generatedAt) {
         this.documentId = documentId;
         this.title = title;
-        this.requestSubjectId = requestSubjectId;
-        this.protectionReference = protectionReference;
         this.storageKey = storageKey;
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
@@ -63,14 +54,6 @@ public class TpsDocument {
 
     public String getTitle() {
         return title;
-    }
-
-    public String getRequestSubjectId() {
-        return requestSubjectId;
-    }
-
-    public String getProtectionReference() {
-        return protectionReference;
     }
 
     public String getStorageKey() {

@@ -27,7 +27,6 @@ import com.perfeccity.wallcraft.project.internal.tpsassociation.ProjectTpsDocume
 import com.perfeccity.wallcraft.project.internal.tpsassociation.TpsRequestFactory;
 import com.perfeccity.wallcraft.tps.api.TpsDocumentReference;
 import com.perfeccity.wallcraft.tps.api.TpsGenerationApi;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -60,14 +59,12 @@ public class ProjectService {
     private final ProductQueryApi products;
     private final ActualBomValidation bomValidation;
     private final TpsGenerationApi tps;
-    private final boolean distinctSkuBasis;
 
     public ProjectService(ProjectConfigurationRepository projects, ProjectLayoutRepository layouts,
                           ProjectZoneRepository zones, ProjectPlacementRepository placements,
                           SiteAdaptationRepository adaptations, ActualBomLineRepository bomLines,
                           ProjectTpsDocumentRepository tpsDocuments, SourceDesignResolver sourceDesigns,
-                          ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps,
-                          @Value("${wallcraft.rules.layout-primary-count-basis:DISTINCT_SKU}") String basis) {
+                          ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps) {
         this.projects = projects;
         this.layouts = layouts;
         this.zones = zones;
@@ -79,7 +76,6 @@ public class ProjectService {
         this.products = products;
         this.bomValidation = bomValidation;
         this.tps = tps;
-        this.distinctSkuBasis = "DISTINCT_SKU".equals(basis);
     }
 
     // ------------------------------------------------------------------ instantiation
@@ -151,9 +147,17 @@ public class ProjectService {
                 Stream.of(placement.getDesignSkuId(), c.skuId()).filter(Objects::nonNull).toList());
         List<String> v = new ArrayList<>(VariantSelectionPolicy.check(specs.get(placement.getDesignSkuId()),
                 specs.get(c.skuId()), placement.getClassification()));
+        // BR-30 / BR-52: the position stays inside the source Zone; topology is never changed by the Consultant.
+        ProjectZone zone = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
+                .filter(z -> z.getSourceZoneId().equals(placement.getSourceZoneId())).findFirst().orElse(null);
+        if (zone == null || !ActualPlacementRules.insideZone(zone.getPolygon(), c.xMm(), c.yMm())) {
+            v.add("Placement position must lie inside its source Zone"
+                    + (zone == null ? "" : " " + zone.getLabel()) + " (BR-30, BR-52)");
+        }
         if (v.isEmpty()) {
+            // Validation level C (OD-Q33): published structural rules are preserved.
             List<ActualPlacementRules.Fact> facts = placementFacts(id, placement.getId(), c.skuId());
-            v.addAll(ActualPlacementRules.check(facts, distinctSkuBasis));
+            v.addAll(ActualPlacementRules.check(facts, zoneKeys(id)));
         }
         if (!v.isEmpty()) {
             throw ProjectProblem.rejected("PLACEMENT_INVALID", "The actual placement is not permitted", v);
@@ -161,6 +165,14 @@ public class ProjectService {
         placement.configure(c.skuId(), c.xMm(), c.yMm(), c.notes());
         p.touch();
         return placement;
+    }
+
+    private Set<String> zoneKeys(String id) {
+        Map<Long, String> layoutLabel = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
+                .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
+        return zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
+                .map(z -> layoutLabel.get(z.getSourceLayoutId()) + "/" + z.getLabel())
+                .collect(Collectors.toSet());
     }
 
     private List<ActualPlacementRules.Fact> placementFacts(String id, Long overrideId, String overrideSku) {
@@ -353,7 +365,8 @@ public class ProjectService {
             v.add("The Actual BOM is empty");
         }
         v.addAll(ActualBomValidation.describe(previewActualBom(p.getConfigurationDesignId(), commands)));
-        v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId(), null, null), distinctSkuBasis));
+        v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId(), null, null),
+                zoneKeys(p.getConfigurationDesignId())));
         Map<String, ProductSpecification> specs = products.getProducts(placements
                 .findByConfigurationDesignIdOrderById(p.getConfigurationDesignId()).stream()
                 .map(ProjectPlacement::getSkuId).collect(Collectors.toSet()));

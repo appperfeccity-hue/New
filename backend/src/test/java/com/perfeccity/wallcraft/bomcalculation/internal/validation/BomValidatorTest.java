@@ -3,7 +3,6 @@ package com.perfeccity.wallcraft.bomcalculation.internal.validation;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.Classification;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.Line;
-import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.PrimaryCountBasis;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult.Violation;
 import org.junit.jupiter.api.Test;
 
@@ -23,13 +22,9 @@ class BomValidatorTest {
                 layout, zone, anchor);
     }
 
-    private List<String> rules(PrimaryCountBasis basis, Line... lines) {
-        return validator.validate(new BomCalculationRequest("test", List.of(lines), basis)).stream()
-                .map(Violation::rule).toList();
-    }
-
     private List<String> rules(Line... lines) {
-        return rules(PrimaryCountBasis.DISTINCT_SKU, lines);
+        return validator.validate(new BomCalculationRequest("test", List.of(lines))).stream()
+                .map(Violation::rule).toList();
     }
 
     @Test
@@ -112,6 +107,23 @@ class BomValidatorTest {
         }
         assertThat(rules(lines.toArray(Line[]::new))).contains("LAYOUT_PRIMARY_LIMIT");
         assertThat(rules(lines.subList(0, 3).toArray(Line[]::new))).doesNotContain("LAYOUT_PRIMARY_LIMIT");
+    }
+
+    @Test
+    void reusedPrimarySkuAcrossZonesCountsOnceTowardsTheLayoutMaximum() {
+        // OD-Q33: maximum three DISTINCT Primary skuIds per Layout; reuse across Zones is permitted.
+        assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null),
+                line("2", "P2", Classification.PRIMARY, "A", "Z2", null),
+                line("3", "P3", Classification.PRIMARY, "A", "Z3", null),
+                line("4", "P1", Classification.PRIMARY, "A", "Z4", null),
+                line("5", "P2", Classification.PRIMARY, "A", "Z5", null))).doesNotContain("LAYOUT_PRIMARY_LIMIT");
+    }
+
+    @Test
+    void bomValidationIsNotTheAuthorityForZoneCompleteness() {
+        // OD-Q33: Zone completeness is enforced by Design publication, not by BOM validation. A BOM that mentions
+        // only some Zones is not rejected for that reason.
+        assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null))).isEmpty();
     }
 
     @Test

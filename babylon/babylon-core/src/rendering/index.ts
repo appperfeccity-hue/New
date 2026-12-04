@@ -25,9 +25,6 @@ export interface MarkerModel {
 export interface WallModel {
   widthMm: number;
   heightMm: number;
-  /** Optional actual (site) dimensions; zones are scaled to fit them. */
-  actualWidthMm?: number | null;
-  actualHeightMm?: number | null;
   zones: ZoneModel[];
   markers?: MarkerModel[];
   panelDepthMm?: number;
@@ -40,10 +37,10 @@ export interface RenderedWall {
 }
 
 /** Builds a flat polygon mesh in the XY plane at depth z (metres). */
-export function polygonMesh(name: string, ring: readonly Point2[], scene: Scene, scale: [number, number], z: number): Mesh {
+export function polygonMesh(name: string, ring: readonly Point2[], scene: Scene, z: number): Mesh {
   const mesh = new Mesh(name, scene);
   const positions: number[] = [];
-  for (const [x, y] of ring) positions.push(x * scale[0] * MM_TO_M, y * scale[1] * MM_TO_M, z);
+  for (const [x, y] of ring) positions.push(x * MM_TO_M, y * MM_TO_M, z);
   const indices = triangulate(ring);
   const normals: number[] = [];
   const data = new VertexData();
@@ -57,13 +54,13 @@ export function polygonMesh(name: string, ring: readonly Point2[], scene: Scene,
 
 /**
  * Renders a wall Layout: a backing wall, one panel per Zone and a marker per placement. Stateless: everything
- * is derived from the supplied model, and calling dispose() removes all created meshes.
+ * is derived from the supplied model, and calling dispose() removes all created meshes. Zone geometry is rendered
+ * exactly as validated by the geometry engine: it is never rescaled or otherwise derived here (BR-07, AC-15).
  */
 export function renderWall(scene: Scene, model: WallModel): RenderedWall {
   const materials = new MaterialLibrary(scene);
-  const w = model.actualWidthMm ?? model.widthMm;
-  const h = model.actualHeightMm ?? model.heightMm;
-  const scale: [number, number] = [w / model.widthMm, h / model.heightMm];
+  const w = model.widthMm;
+  const h = model.heightMm;
   const root = new Mesh('wall-root', scene);
 
   const wall = MeshBuilder.CreateBox('wall', { width: w * MM_TO_M, height: h * MM_TO_M, depth: 0.1 }, scene);
@@ -74,14 +71,14 @@ export function renderWall(scene: Scene, model: WallModel): RenderedWall {
   const depth = (model.panelDepthMm ?? 12) * MM_TO_M;
   const zoneMeshes = new Map<string, Mesh>();
   for (const zone of model.zones) {
-    const mesh = polygonMesh(`zone-${zone.id}`, zone.polygon, scene, scale, -depth);
+    const mesh = polygonMesh(`zone-${zone.id}`, zone.polygon, scene, -depth);
     mesh.material = materials.finish(zone.colour ?? colourForKey(zone.label));
     mesh.parent = root;
     mesh.metadata = { zoneId: zone.id };
     zoneMeshes.set(zone.id, mesh);
     const edges = MeshBuilder.CreateLines(`zone-edge-${zone.id}`, {
       points: [...zone.polygon, zone.polygon[0]].map(([x, y]) =>
-        new Vector3(x * scale[0] * MM_TO_M, y * scale[1] * MM_TO_M, -depth - 0.001)),
+        new Vector3(x * MM_TO_M, y * MM_TO_M, -depth - 0.001)),
     }, scene);
     edges.color.set(0.2, 0.2, 0.2);
     edges.parent = root;
@@ -89,7 +86,7 @@ export function renderWall(scene: Scene, model: WallModel): RenderedWall {
 
   for (const m of model.markers ?? []) {
     const s = MeshBuilder.CreateSphere(`marker-${m.id}`, { diameter: 0.08 }, scene);
-    s.position = new Vector3(m.xMm * scale[0] * MM_TO_M, m.yMm * scale[1] * MM_TO_M, -depth - 0.04);
+    s.position = new Vector3(m.xMm * MM_TO_M, m.yMm * MM_TO_M, -depth - 0.04);
     s.material = materials.finish(m.colour ?? '#333333');
     s.parent = root;
   }

@@ -2,7 +2,7 @@
 
 > **Status: provisional. Every value below REQUIRES APPROVAL.** Specification v1.4 §13 lists these items as **Open**, and §16 says development of an affected area must not start until they are closed. The values here were chosen by the developer. They are **not** business rules or approved architecture decisions.
 >
-> Each item's classification (already specified / engineering detail / requires architecture approval / requires business or contract approval) is in `docs/compliance/compliance-audit-v1.0.md` §7. The full register of developer assumptions (A-01 to A-27) is in §6 of the same document.
+> Each item's classification (already specified / engineering detail / requires architecture approval / requires business or contract approval) is in `docs/compliance/compliance-audit-v1.1.md` §7. The full register of developer assumptions (A-01 to A-27) is in §6 of the same document.
 
 Each default is isolated in one place, so it can be replaced when the decision is formally closed.
 
@@ -21,12 +21,64 @@ Each default is isolated in one place, so it can be replaced when the decision i
 | ED-12 | Face attribute | One outer boundary cycle per bounded face. Holes are rejected as disconnected components. | `Dcel` |
 | ED-13 | DXF units | Read from `$INSUNITS`. If it is absent, millimetres are assumed and the UI shows a warning. The Designer can override the unit and set an origin offset. | `DxfParser`, Designer Canvas |
 
-## Open product questions with configurable behaviour
+## Open product questions: current behaviour (REQUIRES APPROVAL)
 
-| Question | Behaviour | Configuration |
+| Question | Current behaviour (developer assumption) | Where |
 |---|---|---|
-| Q-33: what counts toward "max 3 Primary SKUs per layout" | Distinct primary SKUs (anchored child primaries are excluded) | `wallcraft.rules.layout-primary-count-basis: DISTINCT_SKU \| PRIMARY_LINES` |
-| Q-17: revising a protected Actual BOM | Not allowed. A protected project is immutable, and reopening it returns 409. | — |
-| Q-15: SKU deletion | Retire (soft delete). The ID is never reused, and a database trigger blocks physical deletes. | — |
-| Q-27h: L-corner geometry | Two independent rectangular layouts (A, B) | `WallType` |
-| G3: Canonical Parameter Dictionary | A placeholder CPD v1.0 is shipped. The registry validates the file on startup and fails fast if it is invalid. | `contracts/parameter-dictionary/cpd-v1.0.json` |
+| Q-17: revising a protected Actual BOM | Not allowed. A protected project is immutable, and reopening it returns 409. TPS can be regenerated. (A-08) | `ProjectService` |
+| Q-15: SKU deletion | Retire (soft delete). The ID is never reused, and a database trigger blocks physical deletes. (A-07) | `SkuService`, V2 |
+| Q-27h: L-corner geometry | Two independent rectangular layouts (A, B). (A-04) | `WallType` |
+| G3: Canonical Parameter Dictionary | A **placeholder** CPD is shipped so the CPD-01 to CPD-09 mechanics can run. It is **not** the production parameter contract and defines no derivation formula. | `contracts/parameter-dictionary/cpd-v1.0.json` |
+
+---
+
+## Owner decisions (binding)
+
+### OD-Q33: Primary SKU rules (APPROVED and CLOSED, 2026-12-04)
+
+Decided by the owner. Closes **Q-33a**, **Q-33b** and **BR-92**. This replaces the earlier developer defaults A-16
+and A-17, and removes the configurable counting basis (`wallcraft.rules.layout-primary-count-basis`).
+
+| Rule | Decision |
+|---|---|
+| Primary SKU per Zone | Exactly 1 |
+| Empty Zone | Not permitted in a published design |
+| Maximum distinct Primary SKUs per Layout | 3 |
+| Reuse of a Primary SKU across Zones | Permitted |
+| Maximum Zones per Layout | 5 |
+| Primary SKU identity | `skuId` |
+
+Validation levels, as implemented:
+
+| Level | When | Rule enforced | Code | Tests |
+|---|---|---|---|---|
+| A. Placement | Designer adds or changes a placement | At most one Primary `skuId` per Zone; at most 3 distinct Primary `skuId`s per Layout; SKU must be active and permitted for the classification; position inside the Zone | `PlacementRules.check`, `DesignService.validatePlacement`, `SkuAssociationValidator` | `PlacementRulesTest` (level A), `WallcraftFlowIntegrationTest.designToProjectToTps` |
+| B. Publication | Designer publishes | All of level A again, **plus every Zone holds a Primary SKU**, geometry validated, 1–5 Zones per Layout, Reference BOM valid | `PublicationPolicy.structuralBlockers`, `PlacementRules.completeness`, `DesignService.publicationBlockers` | `PlacementRulesTest` (level B), integration test (publication blocked with an empty Zone and an OPTION-only Zone, then allowed) |
+| C. Project | Consultant changes a placement; Actual BOM validate/approve | Every Zone keeps exactly one Primary; at most 3 distinct Primary `skuId`s per Layout; position stays inside the source Zone; no Zone, Layout or placement can be created or removed by the Consultant | `ActualPlacementRules`, `ProjectService.configurePlacement`, `ProjectService.requireValid` | `ActualPlacementRulesTest`, integration test (out-of-Zone move rejected) |
+
+BOM validation (`BomValidator`) checks PrimaryAnchor relationships and BOM-line combination rules on its own. It
+also counts owning Primary lines per Zone and per Layout using the same distinct-`skuId` basis. It is **not** the
+authority for Zone completeness: a BOM that does not mention every Zone is not rejected for that reason
+(`BomValidatorTest.bomValidationIsNotTheAuthorityForZoneCompleteness`).
+
+Interpretation note, for the owner to confirm: "exactly one Primary SKU" is applied to the `skuId`. Two Primary
+placements of the **same** `skuId` in one Zone count as one Primary SKU and are accepted. Two different `skuId`s are
+rejected.
+
+---
+
+## Corrective actions register (Group 1, approved 2026-12-04)
+
+Each correction restores an already-approved requirement. None adds business behaviour, modules or authorities,
+changes the two-BOM model, derives BOM quantities from geometry, or closes an open engineering decision.
+
+| ID | Correction | Requirement restored | Change | Regression tests | Status |
+|---|---|---|---|---|---|
+| C-01 | TPS no longer stores the Project association | DR-21, DR-16, §19.3 #4 | Migration `V6__tps_remove_duplicated_association.sql`; `TpsDocument` and `TpsDocumentReference` carry no project id or protection reference | `WallcraftFlowIntegrationTest.tpsSchemaHoldsNoProjectAssociation`; TPS response has no `configurationDesignId`/`protectionReference`; association read from `project.project_tps_document` | Done |
+| C-02 | Consultant placement position must stay inside its source Zone | BR-30, BR-52 | `ActualPlacementRules.insideZone`, checked in `ProjectService.configurePlacement` | `ActualPlacementRulesTest` (inside, boundary, outside, missing polygon); integration test (move into another Zone → 422; negative coordinate → 422) | Done |
+| C-03 | No proportional scaling of Zone geometry or area | BR-07, GR-82, governance rule 11 | `TpsDocumentAssembler` draws published geometry and states actual dimensions only; `renderWall` and `Wall3D` no longer rescale | `TpsDocumentAssemblerTest.zoneGeometryIsDrawnUnscaledAtPublishedDimensions`, `.noActualZoneAreaIsDerived`; integration test PDF text check; babylon-core `rendering.test.ts` | Done |
+| C-04 | Invented derived formula removed | G3 / governance rule 11 | `PANEL_AREA_SQM` removed from the placeholder CPD and from `TechnicalSpecificationPolicy`/`ProductQueryService`; placeholder labelled "not the production parameter contract" | `ParameterRegistryTest.placeholderDictionaryLoadsAndDefinesNoInventedDerivedPanelArea`, plus CPD-04/05/07/08 tests | Done |
+| C-05 | Owner-named OPTION sheets used | BR-94 | Dev sample data uses `ST-PVC-BASE-10` and `ST-PVC-BACK-05` as OPTION | `WallcraftFlowIntegrationTest.ownerNamedOptionSheetsExist` | Done |
+| C-06 | Missing test categories added | L3 §14.2, §14.4 | See `docs/compliance/test-evidence-v1.1.md` | 32 new or extended test cases | Done (gaps listed in the audit) |
+| C-07 | Repository layout aligned with G4 §3 | L3 §5.3 | Frontend `src/app`, `src/modules/{product,design,project}/…`, `src/shared/{api,components,types}`; `architecture/` test package; `application-test.yml`; `infrastructure/internal/{database,events}`; `product/internal/attributes`; `docs/{api,contracts,data-model,business-workflows}` | Frontend build and type check; `ArchitectureTest`; full suite | Done, except `internal/web` controller packages, which need architecture confirmation |
+| C-08 | Docker image and compose stack verified | — | No change to `docker/Dockerfile` | Built and run in the sandbox (see `docs/compliance/compliance-audit-v1.1.md` §4.5) | Done with limits: MinIO not verified |

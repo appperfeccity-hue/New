@@ -1,5 +1,7 @@
 # Specification-to-Implementation Compliance Audit v1.0
 
+> **Superseded by `compliance-audit-v1.1.md`.** Kept unchanged as the record of the audit accepted by the owner on 2026-12-04.
+
 **Subject:** Perfeccity WallCraft OS: implementation on branch `ccr-37d4b53a-m4czd4`, commit `a4e5f74`
 **Audit date:** 2026-12-04
 **Status:** Implementation **not yet declared compliant**. This audit is the evidence base for that decision; it changes no code.

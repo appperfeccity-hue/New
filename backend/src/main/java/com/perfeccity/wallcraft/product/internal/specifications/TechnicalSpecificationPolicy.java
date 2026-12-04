@@ -4,10 +4,7 @@ import com.perfeccity.wallcraft.product.api.ProductQueryApi.ParameterDefinition;
 import com.perfeccity.wallcraft.product.internal.parameters.ParameterRegistry;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -15,12 +12,14 @@ import java.util.Map;
  * Applies the CPD contract to SKU technical specifications: every key must be a registered parameter whose
  * persistenceOwner is {@code product} (CPD-04, AC-23); derived parameters cannot be input (CPD-05, AC-21);
  * required parameters must be present and non-nullable parameters must have a value (CPD-02, CPD-03).
+ * <p>
+ * No derived-parameter formula is implemented: derivation formulas belong to the frozen CPD (G3), which has not been
+ * supplied. Derived parameters are only protected from input (C-04).
  */
 @Component
 public class TechnicalSpecificationPolicy {
 
     public static final String SCOPE = "SKU_TECHNICAL_SPECIFICATION";
-    public static final String PANEL_AREA_SQM = "PANEL_AREA_SQM";
 
     private final ParameterRegistry registry;
 
@@ -54,15 +53,5 @@ public class TechnicalSpecificationPolicy {
             }
         }
         return violations;
-    }
-
-    /** Stored inputs plus derived values computed by Product Truth (never input). */
-    public Map<String, String> withDerived(Map<String, String> stored, BigDecimal widthMm, BigDecimal heightMm) {
-        Map<String, String> out = new LinkedHashMap<>(stored);
-        if (widthMm != null && heightMm != null && registry.find(PANEL_AREA_SQM).isPresent()) {
-            out.put(PANEL_AREA_SQM, widthMm.multiply(heightMm)
-                    .divide(BigDecimal.valueOf(1_000_000), 4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString());
-        }
-        return out;
     }
 }

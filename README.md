@@ -99,12 +99,13 @@ npm run build                 # type-check and production build of library + SPA
 | `WALLCRAFT_STORAGE_TYPE` | `filesystem` | `filesystem` or `s3` |
 | `WALLCRAFT_STORAGE_ROOT` | `./.wallcraft-storage` | Root folder for filesystem storage |
 | `WALLCRAFT_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PATH_STYLE` | — | S3 / MinIO settings |
-| `wallcraft.rules.layout-primary-count-basis` | `DISTINCT_SKU` | BR-91 counting basis (Q-33) |
 | `wallcraft.security.bootstrap-users` | `[]` | Users created at startup if they are missing |
-| `wallcraft.cpd.location` | `classpath:cpd/cpd-v1.0.json` | Canonical Parameter Dictionary |
+| `wallcraft.cpd.location` | `classpath:cpd/cpd-v1.0.json` | Parameter dictionary file (currently a **placeholder**, not the frozen G3 CPD) |
 
 ## Documentation
 
 - [Architecture](docs/architecture/README.md), including the generated Modulith diagrams
-- [Engineering decisions and open-question defaults](docs/decisions/engineering-decisions.md)
-- [REST API](docs/api.md)
+- [Decision register](docs/decisions/engineering-decisions.md): owner decisions (OD-Q33), corrective actions, and provisional developer defaults that still require approval
+- [Compliance audit v1.1](docs/compliance/compliance-audit-v1.1.md) and [test evidence](docs/compliance/test-evidence-v1.1.md). The implementation is **not** declared compliant or production-ready.
+- [REST API](docs/api/README.md)
+- [Data model / persistence ownership](docs/data-model/README.md), [contracts status](docs/contracts/README.md)

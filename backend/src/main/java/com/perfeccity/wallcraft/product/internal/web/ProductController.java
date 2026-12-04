@@ -10,7 +10,7 @@ import com.perfeccity.wallcraft.product.internal.service.ProductQueryService;
 import com.perfeccity.wallcraft.product.internal.service.SkuCommands;
 import com.perfeccity.wallcraft.product.internal.service.SkuService;
 import com.perfeccity.wallcraft.product.internal.sku.Sku;
-import com.perfeccity.wallcraft.product.internal.sku.SkuAttributes;
+import com.perfeccity.wallcraft.product.internal.attributes.SkuAttributes;
 import com.perfeccity.wallcraft.product.internal.sku.SkuStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

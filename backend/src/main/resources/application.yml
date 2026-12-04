@@ -40,9 +40,6 @@ wallcraft:
     access-key: ${WALLCRAFT_S3_ACCESS_KEY:}
     secret-key: ${WALLCRAFT_S3_SECRET_KEY:}
     path-style-access: ${WALLCRAFT_S3_PATH_STYLE:true}
-  rules:
-    # BR-91 counting basis for "maximum 3 Primary SKUs per layout" — interpretation open under Q-33.
-    layout-primary-count-basis: DISTINCT_SKU
   security:
     bootstrap-users: []
 
