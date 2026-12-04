@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 6) | OI-C12 resolved by owner decision OD-C12; A-18 superseded; C-12 blocked on the G2 Product Truth role. F-12, BR-96a and AC-35 stay FAIL until implemented. No code change. |
 | 1.1 (rev. 5) | Owner reclassification: the anchor bypass is a **validation defect (F-12)**, not an exception. OD-Q33 BOM enforcement → FAIL. OI-C12 investigation added (`docs/decisions/oi-c12-investigation.md`). No code change. |
 | 1.1 (rev. 4) | OD-Q33 frozen. Connector/trim ambiguity recorded as open issue OI-C12; A-18 explicitly unresolved and shown to conflict with OD-Q33 (anchored PRIMARY lines bypass the one-per-Zone count). No code change. |
 | 1.1 (rev. 3) | OD-Q33 extended to BOM validation: one PRIMARY BOM line per Zone (counted by lines, not `skuId`); quantity may exceed 1. 8 BOM regression cases plus 2 end-to-end checks. Backend suite 146 tests. |
@@ -101,8 +102,8 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | ID | Item | Status | Blocked by |
 |---|---|---|---|
 | F-05 | CPD-06 / AC-24: control parameters gate workflow | FAIL | G3 (C-11) |
-| F-06 | BR-96a / AC-35: connector and trim anchors | FAIL | Owner decision on OI-C12; Q-13 / G2 / G3 (C-12) |
-| F-12 | OD-Q33 BOM enforcement: the anchor bypass lets two Primary panels exist in one Zone (validation defect) | FAIL | Owner decision on OI-C12 (role source), then C-12 |
+| F-06 | BR-96a / AC-35: connector and trim anchors | FAIL | Decided (OD-C12); blocked on G2 Product Truth role (C-12) |
+| F-12 | OD-Q33 BOM enforcement: the anchor bypass lets two Primary panels exist in one Zone (validation defect) | FAIL | Decided (OD-C12); blocked on G2 Product Truth role, then C-12 with 15 regression tests |
 | F-07 | Project 3D and Design 3D share one component; no environment owns its own state | FAIL (2 rows) | Scope decision (C-10) |
 | F-11 | L3 §16 development gate | FAIL | Historical; cannot be undone |
 | N-01 | TR-30 data-level permissions | NOT IMPLEMENTED | Rule from G2 or the owner (C-09) |
@@ -110,6 +111,7 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 | N-03 | API contracts in `contracts/api-contracts` | NOT IMPLEMENTED | Q-26 signatures (C-15) |
 | N-04 | TR-04 India-resident backups and DR | NOT IMPLEMENTED | Q-08 / Q-10 hosting decision |
 | N-05 | Q-07 audit, workflow and notification services | NOT IMPLEMENTED | Owner decision Q-07 |
+| BR-93 / OD-C12 | Product Truth role `PANEL` / `SUPPORTING_PRODUCT` | NOT IMPLEMENTED | G2 Product Truth contract update (C-12) |
 
 ### 1.4 Residual test gaps (not FAIL rows)
 
@@ -124,7 +126,8 @@ It is enforced at placement (A), publication (B) and project configuration (C). 
 |---|---|---|---|---|---|
 | v1.0 | 232 | 30 | 11 | 25 | 6 |
 | v1.1 (rev. 1) | 264 | 6 | 5 | 23 | 6 |
-| **v1.1 (rev. 5)** | **264** | **7** | **5** | **23** | **6** |
+| v1.1 (rev. 5) | 264 | 7 | 5 | 23 | 6 |
+| **v1.1 (rev. 6)** | **264** | **7** | **6** | **22** | **6** |
 
 These counts come from the status column of the tables in Sections 3–5 (one count per table row; a finding may appear in several rows).
 
@@ -307,7 +310,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | BR-91 | Max 3 Primary SKUs per Layout | At most 3 **distinct** Primary `skuId`s per Layout (OD-Q33), enforced at placement, publication, project configuration and BOM validation. Tested. | **PASS** |
 | BR-92 | Primary reuse across Zones | Permitted (OD-Q33, closed). Tested: `levelA_reuseOfAPrimarySkuAcrossZonesIsPermitted`, integration (Z2 reuses Z1's Primary). | **PASS** |
 | Q-33a / OD-Q33 | Every Zone holds exactly one Primary; no empty Zone in a published design | `PlacementRules.completeness` at publication (level B); `ActualPlacementRules` (level C). Tested: integration test blocks publication with an OPTION-only Zone and an empty Zone. | **PASS** |
-| BR-93 | PRIMARY; connectors and trims are child BOM items | Modelled as PRIMARY lines anchored to the owning Primary and excluded from the OD-Q33 counts (A-18, unresolved). Conflict with OD-Q33 recorded as OI-C12. | **REQUIRES APPROVAL** |
+| BR-93 | PRIMARY; connectors and trims are child BOM items | Decided by OD-C12: PRIMARY with Product Truth role `SUPPORTING_PRODUCT`. Not implemented: no role attribute yet (blocked on G2). | **NOT IMPLEMENTED** |
 | BR-94 | OPTION includes lighting and the ST-PVC-BASE-10 / ST-PVC-BACK-05 sheets | Dev sample data uses `ST-PVC-BASE-10` and `ST-PVC-BACK-05` as OPTION (C-05). Tested. | **PASS** |
 | BR-95 | ADD-ON requires PRIMARY; independent of OPTION | `BomValidator.checkCombination` | **PASS** |
 | BR-96 | PrimaryAnchorID = line → owning Primary | `primary_anchor_line_no`; `BomValidator` anchor checks | **PASS** |
@@ -623,7 +626,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | A-15 | "Copy Reference BOM" pre-fills Actual BOM quantities on Consultant request | §6.5 | `ProjectService.copyReferenceBom` |
 | A-16 | ~~Configurable BR-91 counting basis~~ **Closed by OD-Q33**: 3 distinct `skuId`s, reuse permitted. Configuration removed. | — | — |
 | A-17 | ~~A Zone may have no Primary~~ **Closed by OD-Q33**: every Zone holds exactly one Primary. | — | — |
-| A-18 | Connectors and trims modelled as PRIMARY-classified lines anchored to the owning Primary and excluded from the OD-Q33 counts. **UNRESOLVED, conflicts with OD-Q33** (see OI-C12 in the decision register). | BR-93, BR-96a, C-12 | `BomValidator.checkPrimaryCounts` |
+| A-18 | ~~Connectors/trims as anchored PRIMARY lines, excluded from counts by anchor~~ **Superseded by OD-C12** (role from Product Truth, same-Zone anchors, PANEL-role counting). The code still implements A-18 until C-12. | BR-93, BR-96a | `BomValidator.checkPrimaryCounts` |
 | A-19 | Placeholder CPD with 11 invented parameters (no derivation formula since C-04). Not the production parameter contract. | G3 | `cpd-v1.0.json` |
 | A-20 | Illustrative sample catalogue (`db/sampledata`, dev profile only). OPTION sheets use the owner-named ids (C-05). The other SKUs are not Product Truth. | — | `V100__product_sample_data.sql` |
 | A-21 | ID formats `DSN-%05d`, `PRJ-%05d`, `TPS-yyyyMMdd-%05d`, `PROT-{cfg}-{epochMillis}` | Not specified | services |
@@ -694,7 +697,7 @@ Group 1 corrects a direct contradiction of a stated rule and needs no new decisi
 | C-09 | Data-level permissions (record ownership or team scoping). | N-01, TR-30 | Rule from G2 or the owner |
 | C-10 | Product 3D (Mini PLM), with three isolated 3D environments each owning its own state. | F-07, N-02 | Scope confirmation |
 | C-11 | Wire CPD control parameters (`DESIGN_PUBLISHED`, `ACTUAL_BOM_PROTECTED`) to workflow gating through the registry. | F-05 | G3 |
-| C-12 | Enforce anchors on connector and trim lines. Requires a Product Truth attribute that identifies them. | F-06 | Q-13 / G2 |
+| C-12 | Implement OD-C12: Product Truth role (`PANEL` / `SUPPORTING_PRODUCT`) passed to BOM Calculation; PANEL-role counting; same-Zone anchors; 15 regression tests. | F-06 | Q-13 / G2 |
 | C-13 | Replace the placeholder CPD with frozen CPD v1.0 and bind design and project values to CPD codes. | AC-23, AC-41 | G3 |
 | C-14 | Apply owner decisions on A-01 to A-27. | §6 | Owner / architecture |
 | C-15 | Write API contracts (OpenAPI) in `contracts/api-contracts`. | N-03 | Q-26 signatures |
@@ -723,7 +726,6 @@ Group 1 corrects a direct contradiction of a stated rule and needs no new decisi
    - A-09 (Q-27e)
    - A-10 (Q-27f)
    - A-11, A-13, A-15 (BR-51)
-   - A-18 (BR-93/96a)
    - A-21, A-22, A-23, A-25, A-26, A-27
    - Q-07, Q-18
 4. **Scope decision:** C-10 (Product 3D and isolation of the three Babylon environments).

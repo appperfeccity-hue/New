@@ -155,10 +155,141 @@ Regression tests (all passing):
 
 ---
 
-## Open issue OI-C12: connector and trim representation (BR-93, BR-96a, AC-35) (OPEN)
+## OD-C12: connector and trim representation (OWNER DECISION, 2026-12-04), resolves OI-C12
 
-**Status: OPEN, owner decision required.** Developer assumption **A-18 stays unresolved.** No implementation change is
-made until the owner decides.
+**Status:** business interpretation **DECIDED**. Implementation is **BLOCKED** until G2 incorporates the Product
+Truth role attribute. **No code may change before then.** OD-Q33 stays FROZEN and is not modified by this decision.
+
+### Decision 1: Classification (APPROVED)
+
+Connectors and trims carry **PRIMARY** classification. They are supporting children of the Primary wall panel, not
+OPTION or ADD-ON products. No fourth BOM classification is permitted.
+
+> PRIMARY = Primary panel + supporting products (connectors / trims). Their product roles must remain
+> distinguishable.
+
+### Decision 2: Product identification (APPROVED: R1, Product Truth owns the product role)
+
+| Product role | Meaning |
+|---|---|
+| `PANEL` | Primary wall panel |
+| `SUPPORTING_PRODUCT` | Connector, trim or other approved supporting product |
+
+Rules:
+
+1. The product module is the sole authority for the role attribute.
+2. BOM Calculation receives the role as input.
+3. BOM Calculation must not define or store product roles.
+4. Category codes such as `CONN` and `TRIM` must not establish product roles on their own.
+5. `installation_product` keeps its existing meaning (BR-97).
+
+**Precondition:** G2 must incorporate the attribute into the approved Product Truth contract before implementation.
+The frozen CPD must not be used as a workaround.
+
+### Decision 3: PrimaryAnchorID scope (APPROVED: same Zone)
+
+| Relationship | Result |
+|---|---|
+| Supporting product → Primary panel in the same Zone | Accept |
+| Supporting product → Primary in another Zone, same Layout | Reject |
+| Supporting product → Primary in another Layout | Reject |
+| Supporting product without PrimaryAnchorID | Reject |
+| Primary panel carrying a PrimaryAnchorID | Reject |
+
+This preserves the hierarchy Wall → Layout → Zone → Placement → SKU: a supporting product cannot become detached from
+its owning Primary's Zone.
+
+### Decision 4: OD-Q33 counting (APPROVED: PANEL-role PRIMARY lines only)
+
+Supporting products are excluded from the Primary cardinality count **because of their authoritative Product Truth
+role, never because they carry a PrimaryAnchorID.**
+
+| BOM line | Classification | Product role | Counted under OD-Q33? |
+|---|---|---|---|
+| Wall panel | PRIMARY | PANEL | Yes |
+| Connector | PRIMARY | SUPPORTING_PRODUCT | No |
+| Trim | PRIMARY | SUPPORTING_PRODUCT | No |
+| Lighting | OPTION | Functional product | No |
+| Furniture | ADD-ON | Independent product | No |
+
+Binding invariants:
+- exactly one PANEL-role PRIMARY line per Zone;
+- at most three distinct Primary panel `skuId`s per Layout;
+- one Primary BOM line may carry a quantity greater than one;
+- supporting products must reference their owning Primary;
+- supporting products cannot bypass Primary validation;
+- the Reference BOM and the Actual BOM follow identical validation rules.
+
+**PrimaryAnchorID is a relationship, not proof of product identity.**
+
+### Required validation sequence (for the implementation, once unblocked)
+
+1. Read the authoritative Product Truth role.
+2. Verify the classification against the SKU's permitted classifications.
+3. Identify PANEL versus SUPPORTING_PRODUCT.
+4. Count PANEL-role PRIMARY lines per Zone.
+5. Count distinct Primary panel SKUs per Layout.
+6. Reject anchors on PANEL-role lines.
+7. Require anchors on SUPPORTING_PRODUCT lines.
+8. Verify that the anchor references a PANEL-role PRIMARY line in the same Zone.
+9. Validate OPTION and ADD-ON rules independently.
+
+### Regression tests required before F-12 can close (planned, not yet written)
+
+| # | Test | Expected |
+|---|---|---|
+| 1 | One panel PRIMARY per Zone | PASS |
+| 2 | Two panel PRIMARY lines, same SKU | FAIL |
+| 3 | Two panel PRIMARY lines, different SKUs | FAIL |
+| 4 | Connector PRIMARY anchored to panel | PASS |
+| 5 | Trim PRIMARY anchored to panel | PASS |
+| 6 | Panel PRIMARY carrying an anchor | FAIL |
+| 7 | Supporting product without anchor | FAIL |
+| 8 | Supporting product anchored to another Zone | FAIL |
+| 9 | Supporting product anchored to OPTION | FAIL |
+| 10 | Supporting product anchored to ADD-ON | FAIL |
+| 11 | Supporting product incorrectly identified as PANEL | Follows the Product Truth role |
+| 12 | Same panel SKU reused across Zones | PASS |
+| 13 | Four distinct panel SKUs per Layout | FAIL |
+| 14 | Supporting products do not increase the Primary count | PASS |
+| 15 | Reference BOM and Actual BOM enforce identical rules | PASS |
+
+### Prohibited by this decision
+
+The implementation must not:
+- modify OD-Q33;
+- add a fourth BOM classification, another BOM table or another BOM identity;
+- create another business module;
+- give BOM Calculation Product Truth ownership;
+- treat category codes as authoritative product roles;
+- change the meaning of Installation Products.
+
+### Effect on existing records
+
+| Item | Status |
+|---|---|
+| A-18 | **Superseded by OD-C12** (business interpretation decided). The current code still implements A-18 until C-12 is implemented. |
+| OI-C12 | **Resolved** by OD-C12 |
+| C-12 | **Blocked** on the G2 Product Truth contract update |
+| F-12 | **OPEN**: implementation and the 15 regression tests are required |
+| BR-96a / AC-35 | OPEN until C-12 is implemented |
+
+### Points for the owner to confirm before implementation (not decided here)
+
+These concern layers outside the BOM. They are recorded so that C-12 does not decide them by assumption:
+
+1. **Placements.** OD-C12 governs BOM lines. Are supporting products ever placed as Design/Project placements? If they
+   are, should the one-Primary-placement-per-Zone and three-per-Layout placement counts also apply to PANEL-role
+   placements only? Today every PRIMARY placement counts.
+2. **Existing data.** When the role attribute is introduced, which role do existing PRIMARY-permitted SKUs receive
+   (for example, a required value set by Admin, with no default)?
+3. **Non-PRIMARY SKUs.** Does the role apply only to SKUs permitted to carry PRIMARY, or to all SKUs?
+
+---
+
+## Open issue OI-C12 (RESOLVED by OD-C12; record kept for traceability)
+
+**Status: RESOLVED by OD-C12 (2026-12-04).** The text below records the situation before the decision.
 
 ### Governing text (L3 v1.4)
 

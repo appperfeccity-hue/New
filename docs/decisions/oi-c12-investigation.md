@@ -1,7 +1,13 @@
 # OI-C12 investigation: connector and trim representation
 
-**Status:** investigation complete, **owner decision required**. No code has changed. OD-Q33 is FROZEN, A-18 is
-UNRESOLVED, and OI-C12 is OPEN.
+**Status:** investigation complete. **Resolved by owner decision OD-C12 (2026-12-04)** in
+`engineering-decisions.md`:
+- PRIMARY classification;
+- R1, a Product Truth role (`PANEL` / `SUPPORTING_PRODUCT`) supplied through G2;
+- same-Zone anchor scope;
+- PANEL-role counting.
+
+Implementation is blocked until G2 incorporates the role. No code has changed. OD-Q33 is FROZEN.
 **Constraints applied:**
 - no fourth BOM classification;
 - no new BOM authority, table, identity or module;
