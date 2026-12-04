@@ -266,6 +266,12 @@ class WallcraftFlowIntegrationTest {
                 bomLine(1, layoutId, null, OPTION, "OPTION", 2, "PCS", null))))
                 .andExpect(status().isUnprocessableEntity());
 
+        // OD-Q33 BOM extension: two PRIMARY lines in one Zone are rejected even for the same skuId.
+        call(put("/api/design/designs/" + designId + "/reference-bom"), "designer", Map.of("lines", List.of(
+                bomLine(1, layoutId, z1, PRIMARY, "PRIMARY", 12, "PCS", null),
+                bomLine(2, layoutId, z1, PRIMARY, "PRIMARY", 12, "PCS", null))))
+                .andExpect(status().isUnprocessableEntity());
+
         ok(put("/api/design/designs/" + designId + "/reference-bom"), "designer", Map.of("lines", List.of(
                 bomLine(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null),
                 bomLine(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1),
@@ -359,6 +365,12 @@ class WallcraftFlowIntegrationTest {
         project = ok(post("/api/project/projects/" + projectId + "/adaptations"), "consultant",
                 Map.of("sourceLayoutId", layoutId, "category", "OBSTRUCTION", "description", "Switchboard at 1200 mm"));
         assertThat(project.get("adaptations")).hasSize(1);
+
+        // OD-Q33 BOM extension applies to the Actual BOM too.
+        call(put("/api/project/projects/" + projectId + "/actual-bom"), "consultant", Map.of("lines", List.of(
+                projectLine(1, layoutId, z1, PRIMARY_ALT, "PRIMARY", 13, "PCS", null),
+                projectLine(2, layoutId, z1, PRIMARY_ALT, "PRIMARY", 13, "PCS", null))))
+                .andExpect(status().isUnprocessableEntity());
 
         ok(put("/api/project/projects/" + projectId + "/actual-bom"), "consultant", Map.of("lines", List.of(
                 projectLine(1, layoutId, z1, PRIMARY_ALT, "PRIMARY", 26, "PCS", null),

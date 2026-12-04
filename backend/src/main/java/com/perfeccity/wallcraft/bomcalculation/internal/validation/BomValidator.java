@@ -136,20 +136,23 @@ public class BomValidator {
         List<Line> primaries = request.lines().stream()
                 .filter(l -> l.classification() == Classification.PRIMARY && l.primaryAnchorRef() == null)
                 .toList();
-        Map<String, Set<String>> perZone = new TreeMap<>();
+        // OD-Q33 (BOM extension): one Zone → one owning PRIMARY BOM line, counted by lines, not by skuId. The line
+        // may carry any explicit quantity; several items of the same Primary SKU are one line with a larger quantity.
+        Map<String, Integer> perZone = new TreeMap<>();
         Map<String, Set<String>> perLayoutDistinct = new TreeMap<>();
         for (Line l : primaries) {
             if (l.zoneRef() != null) {
-                perZone.computeIfAbsent(l.layoutRef() + "/" + l.zoneRef(), k -> new HashSet<>()).add(l.skuId());
+                perZone.merge(l.layoutRef() + "/" + l.zoneRef(), 1, Integer::sum);
             }
             if (l.layoutRef() != null) {
                 perLayoutDistinct.computeIfAbsent(l.layoutRef(), k -> new HashSet<>()).add(l.skuId());
             }
         }
-        perZone.forEach((zone, skus) -> {
-            if (skus.size() > 1) {
+        perZone.forEach((zone, count) -> {
+            if (count > 1) {
                 v.add(new Violation("ZONE_PRIMARY_LIMIT", Level.ZONE, zone, null,
-                        "Zone " + zone + " has " + skus.size() + " Primary SKUs; only one is allowed (BR-90)"));
+                        "Zone " + zone + " has " + count + " PRIMARY BOM lines; a Zone allows exactly one PRIMARY line, "
+                                + "even for the same skuId: record the quantity on one line (BR-90, OD-Q33)"));
             }
         });
         // BR-91 / OD-Q33: at most three distinct Primary skuIds per Layout; reuse across Zones is permitted.

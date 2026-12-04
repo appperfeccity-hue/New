@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 3) | OD-Q33 extended to BOM validation: one PRIMARY BOM line per Zone (counted by lines, not `skuId`); quantity may exceed 1. 8 BOM regression cases plus 2 end-to-end checks. Backend suite 146 tests. |
 | 1.1 (rev. 2) | OD-Q33 clarification: one Primary **placement** per Zone, even for the same `skuId`. 8 regression cases added. Backend suite 137 tests. |
 | 1.1 | Re-audit after C-01 to C-08 and OD-Q33 (Q-33 closed). Rows changed by the corrections cite their regression tests. Test evidence: `test-evidence-v1.1.md`. Decision register: `docs/decisions/engineering-decisions.md`. |
 
@@ -82,6 +83,7 @@ Implementation went ahead while E, B, C and I items were still open. The gaps we
 **OD-Q33 (closed 2026-12-04):**
 
 - every Zone holds exactly one Primary **placement**; a second one is rejected even with the same `skuId` (clarification, 2026-12-04);
+- every Zone has at most one PRIMARY **BOM line**, even for the same `skuId`; that line may carry any quantity (BOM extension, 2026-12-04);
 - no empty Zone in a published design;
 - at most 3 distinct Primary `skuId`s per Layout;
 - reuse is permitted;
@@ -310,6 +312,7 @@ Evidence paths are relative to `backend/src/main/java/com/perfeccity/wallcraft/`
 | BR-99 | Design and Project record usage only; BOM Calculation persists none | No classification mutators outside `product` | **PASS** |
 | BR-100 | P, P+O, P+A, P+O+A valid; others invalid | Unit tests (`BomValidatorTest`) | **PASS** |
 | BR-101 | Checked at Zone, Layout and BOM level | `checkCombination` at three levels; zone scope = layout + zone. Unit test. | **PASS** |
+| OD-Q33 BOM | One PRIMARY BOM line per Zone, any quantity; not the authority for Zone completeness | `BomValidator.checkPrimaryCounts` counts owning PRIMARY lines. Tested: `BomValidatorTest.OdQ33BomLineCardinality` (8 cases plus completeness), integration (Reference and Actual BOM → 422). | **PASS** |
 | BR-102 | Enforced by design on save and by project on prepare and approve | `DesignService.saveReferenceBom`, `ProjectService.saveActualBom/validate/approve`. Integration test. | **PASS** |
 | BR-103 | BOM Calculation validates and reports only | Returns `BomCalculationResult`; immutable records; no persistence | **PASS** |
 | BR-104 | TPS consumes only protected, approved Actual BOM | See BR-55 | **PASS** |

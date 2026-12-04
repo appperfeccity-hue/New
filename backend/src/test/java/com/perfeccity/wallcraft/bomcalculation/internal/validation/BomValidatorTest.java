@@ -94,9 +94,9 @@ class BomValidatorTest {
     void atMostOnePrimarySkuPerZone() {
         assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null),
                 line("2", "P2", Classification.PRIMARY, "A", "Z1", null))).contains("ZONE_PRIMARY_LIMIT");
-        // Same SKU twice in a zone counts once.
+        // OD-Q33 BOM extension: the same SKU on two PRIMARY lines in one Zone is also rejected.
         assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null),
-                line("2", "P1", Classification.PRIMARY, "A", "Z1", null))).doesNotContain("ZONE_PRIMARY_LIMIT");
+                line("2", "P1", Classification.PRIMARY, "A", "Z1", null))).contains("ZONE_PRIMARY_LIMIT");
     }
 
     @Test
@@ -130,5 +130,76 @@ class BomValidatorTest {
     void anchoredPrimaryChildItemsDoNotCountAsOwningPrimaries() {
         assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null),
                 line("2", "CONN", Classification.PRIMARY, "A", "Z1", "1"))).doesNotContain("ZONE_PRIMARY_LIMIT");
+    }
+
+    // ---- OD-Q33 BOM extension (2026-12-04): one Zone → one Primary placement → one PRIMARY BOM line.
+
+    private static Line qty(Line l, int quantity) {
+        return new Line(l.lineRef(), l.skuId(), l.classification(), l.installationProduct(),
+                l.permittedClassifications(), BigDecimal.valueOf(quantity), l.unit(), l.layoutRef(), l.zoneRef(),
+                l.primaryAnchorRef());
+    }
+
+    @org.junit.jupiter.api.Nested
+    class OdQ33BomLineCardinality {
+
+        @Test
+        void case1_onePrimaryLinePerZoneIsAccepted() {
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null))).isEmpty();
+        }
+
+        @Test
+        void case2_duplicatePrimaryLinesWithTheSameSkuInOneZoneAreRejected() {
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null),
+                    line("2", "PANEL-A", Classification.PRIMARY, "A", "Z1", null))).containsExactly("ZONE_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void case3_differentPrimarySkusInOneZoneAreRejected() {
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null),
+                    line("2", "PANEL-B", Classification.PRIMARY, "A", "Z1", null))).containsExactly("ZONE_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void case4_samePrimarySkuAcrossDifferentZonesIsAccepted() {
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null),
+                    line("2", "PANEL-A", Classification.PRIMARY, "A", "Z2", null))).isEmpty();
+        }
+
+        @Test
+        void case5_singlePrimaryLineWithQuantityGreaterThanOneIsAccepted() {
+            assertThat(rules(qty(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null), 4))).isEmpty();
+        }
+
+        @Test
+        void case6_optionLinesAnchoredToThePrimaryAreAccepted() {
+            // The owner's example for Zone Z1.
+            assertThat(rules(qty(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null), 4),
+                    qty(line("2", "LIGHT-A", Classification.OPTION, "A", "Z1", "1"), 2),
+                    line("3", "ST-PVC-BASE-10", Classification.OPTION, "A", "Z1", "1"),
+                    line("4", "FURNITURE-A", Classification.ADD_ON, "A", "Z1", null))).isEmpty();
+        }
+
+        @Test
+        void case7_addOnLinesRemainIndependent() {
+            // No PrimaryAnchorID is required on an independent ADD-ON line (BR-96b), and it is not a Primary line.
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null),
+                    line("2", "FURNITURE-A", Classification.ADD_ON, "A", "Z1", null),
+                    line("3", "FURNITURE-B", Classification.ADD_ON, "A", "Z1", null))).isEmpty();
+        }
+
+        @Test
+        void case8_moreThanThreeDistinctPrimarySkusPerLayoutAreRejected() {
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null),
+                    line("2", "PANEL-B", Classification.PRIMARY, "A", "Z2", null),
+                    line("3", "PANEL-C", Classification.PRIMARY, "A", "Z3", null),
+                    line("4", "PANEL-D", Classification.PRIMARY, "A", "Z4", null))).containsExactly("LAYOUT_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void bomValidationDoesNotJudgeZoneCompleteness() {
+            // A BOM line set that covers only Z1 of a multi-Zone Layout is not rejected for missing Zones.
+            assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null))).isEmpty();
+        }
     }
 }
