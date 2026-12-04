@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 (revision 5: G2-R1 to G2-R9 and G2-R5b approved 2026-12-04; G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open) |
+| **Version** | 1.0 (revision 6: G2-R5b interpretation corrected (SKU creation ≠ adding PRIMARY); revision 5: G2-R1 to G2-R9 and G2-R5b approved 2026-12-04; G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open) |
 | **Status** | **DRAFT — OWNER APPROVAL REQUIRED** |
 | **Contract dependency** | G2 Implementation Contract Specification v1.0, Product Truth section |
 | **Related owner decisions** | OD-C12 decisions 1–7 (binding) |
@@ -327,23 +327,32 @@ here by extending the trigger.
 
 **[REV-4] G2-R5b: APPROVED by the owner, 2026-12-04 (binding).** Role when a SKU's permitted classifications change:
 
-1. **PRIMARY permission removed, role not locked.** If the SKU is not referenced in any published Design, removing
-   PRIMARY from its permitted classifications clears its Product Role.
-2. **PRIMARY permission removed, role locked by G2-R5.** If the SKU is referenced in a published Design, removing
-   PRIMARY is **rejected**. No override or exception workflow is introduced.
-3. **PRIMARY permission added.** Adding PRIMARY to a SKU's permitted classifications is **rejected unless** a Product
-   Role (`PANEL` or `SUPPORTING_PRODUCT`) is assigned by Admin in the same change. No default role.
-4. Only Admin performs these changes (G2-R5). Product Truth remains the sole owner of permitted classification and
-   role.
+**Corrected interpretation (owner, 2026-12-04).** Product Role is governed by Admin and applies only to a SKU's
+PRIMARY-class use.
+
+1. **Removing PRIMARY before immutability.** If the SKU has not been referenced in a published Design, Admin may
+   remove PRIMARY permission. The Product Role must be cleared.
+2. **Removing PRIMARY after immutability.** If the role is locked under G2-R5 because the SKU has been referenced in a
+   published Design, removal of PRIMARY permission is rejected. No override workflow is permitted.
+3. **Adding PRIMARY to an existing SKU.** Admin must assign `PANEL` or `SUPPORTING_PRODUCT` in the same change.
+   PRIMARY permission cannot be added without an explicit role assignment.
+4. **Creating a new SKU with PRIMARY permission.** SKU creation is **not** a subsequent addition of PRIMARY
+   permission. The role may be assigned at creation or later by Admin, but must be assigned before the SKU is used in
+   a published Design (consistent with G2-R5 point 2).
+5. **No default role.** The system must never infer or automatically assign a role from category, product family,
+   profile, SKU name or other product attributes.
+6. **Role authority.** Admin is the only role authorized to assign or change the role. Product Truth remains its sole
+   authority and persistence owner.
+7. **Immutability.** Once the SKU is referenced in a published Design, its role cannot be changed.
 
 This is a new restriction on Product Truth maintenance: today Admin may change a SKU's permitted classifications
 freely, including on SKUs already in use.
 
-**Observations recorded with G2-R5b (not decided):**
-- *SKU creation.* G2-R5 says the role is not required at SKU creation. It is not stated whether creating a SKU with
-  PRIMARY already permitted counts as "adding PRIMARY" under point 3, which would require the role at creation.
-- *Existing SKUs.* Point 3 governs new grants of PRIMARY. SKUs that already carry PRIMARY when the role is introduced
-  are governed by the migration rules (MIG-01), which remain open.
+**Boundary.** This decision does not resolve Consultant SKU replacement under A-11 (see the G2-R5 observation). That
+case remains open and is not approved by this decision.
+
+**Observation (not decided).** Point 3 governs new grants of PRIMARY to existing SKUs. SKUs that already carry PRIMARY
+when the role is introduced are governed by the migration rules (MIG-01), which remain open.
 
 A role change must not silently invalidate existing published or protected business records. The exact immutability
 and change-control policy remains pending approval.
@@ -394,7 +403,7 @@ The Product Truth role implementation cannot be accepted until:
 | G2-R3 | If a SKU is permitted under PRIMARY and another classification, does the role apply only to its PRIMARY use? | APPROVE | **APPROVED 2026-12-04**: The role applies only to the SKU's PRIMARY use. |
 | G2-R4 | Does Product Truth exclusively own and persist the role? | APPROVE | **APPROVED 2026-12-04**: Product Truth exclusively owns and persists the role. |
 | G2-R5 | Who can assign or change the role, and when is it immutable? | **OWNER DECISION REQUIRED** | **APPROVED 2026-12-04**: Admin only; role assigned before first use in a published Design; immutable once referenced in a published Design; later changes rejected, no override (§10) |
-| G2-R5b | What happens to the role when a SKU's permitted classifications gain or lose PRIMARY? [REV-4] | **OWNER DECISION REQUIRED** | **APPROVED 2026-12-04**: removal clears the role if not locked, rejected if locked by G2-R5; adding PRIMARY requires a role in the same change (§10) |
+| G2-R5b | What happens to the role when a SKU's permitted classifications gain or lose PRIMARY? [REV-4] | **OWNER DECISION REQUIRED** | **APPROVED 2026-12-04, corrected interpretation**: removal clears the role if not locked, rejected if locked by G2-R5; adding PRIMARY to an existing SKU requires a role in the same change; creating a SKU with PRIMARY does not, but the role is required before first published-Design use (§10) |
 | G2-R6 | Do placement and BOM counting use PANEL-role SKUs only? | APPROVE | **APPROVED 2026-12-04**: Placement and BOM cardinality count PANEL-role SKUs / lines only. |
 | G2-R7 | Must supporting products reference their Primary in the same Zone? | APPROVE | **APPROVED 2026-12-04**: A supporting product anchors to its owning PANEL-role Primary in the same Zone. |
 | G2-R8 | Does `installation_product` keep its existing meaning? | APPROVE | **APPROVED 2026-12-04**: `installation_product` keeps its existing meaning. |
@@ -435,7 +444,8 @@ overall G2 completion and does not authorize implementation of unresolved provis
 | G2-R5b (REV-4) | APPROVED (§10) |
 | G2-R10, MIG-01, MIG-02 | OPEN |
 | REV-2, REV-3, REV-5, REV-6, REV-7 | No approval granted |
-| Observations on G2-R5b: SKU creation with PRIMARY; existing PRIMARY SKUs (MIG-01) | Recorded, not decided (§10) |
+| G2-R5b: SKU creation with PRIMARY | Decided by the corrected interpretation (point 4) |
+| Observation on G2-R5b: existing PRIMARY SKUs (MIG-01) | Recorded, not decided (§10) |
 | Observation on G2-R5: SKUs that enter a project only through Consultant replacement (A-11) | Recorded, not decided (§10) |
 
 G2-R1 to G2-R9 and G2-R5b are approved. The amendment is **not fully approved** while G2-R10, MIG-01, MIG-02 and

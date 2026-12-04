@@ -9,6 +9,7 @@
 | Version | Change |
 |---|---|
 | 1.0 | Initial audit of commit `a4e5f74`. Accepted by the owner as the implementation assessment. |
+| 1.1 (rev. 13) | G2-R5b interpretation corrected: creating a SKU with PRIMARY is not adding PRIMARY; the role may be assigned at creation or later but before first published-Design use (consistent with G2-R5). A-11 replacement case stays open. Status counts unchanged. No code change. |
 | 1.1 (rev. 12) | G2-R5b approved: removing PRIMARY clears the role unless the role is locked by G2-R5, in which case the removal is rejected; adding PRIMARY requires a role in the same change. Observations recorded (SKU creation with PRIMARY; existing SKUs under MIG-01). G2-R10, MIG-01, MIG-02 open. Status counts unchanged. No code change. |
 | 1.1 (rev. 11) | G2-R5 approved: Admin only; role assigned before first published-Design use; immutable once referenced in a published Design; no override. Observation recorded (not decided): SKUs entering a project only through Consultant replacement (A-11) are not covered by the trigger. G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open. Status counts unchanged. No code change. |
 | 1.1 (rev. 10) | G2-R1–R4 and G2-R6–R8 approved as proposed. G2-R5 (role assignment authority and immutability) stays OPEN, with G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7. Status counts unchanged. No code change. |
