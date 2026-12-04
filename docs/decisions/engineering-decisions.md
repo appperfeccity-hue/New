@@ -454,6 +454,32 @@ replace a placed SKU with another ACTIVE variant. That SKU can enter a project, 
 being referenced in any published Design. G2-R5 does not say whether its role is then mutable, or must be assigned
 before that first project use. Left for the owner; the trigger is not extended by assumption.
 
+### G2-R5b: role when permitted classifications change (APPROVED 2026-12-04)
+
+The owner's first wording ("role cleared when PRIMARY permission is removed") would have modified a role that G2-R5
+makes immutable. The owner resolved the interaction and decided the addition case:
+
+1. **PRIMARY permission removed, role not locked.** If the SKU is not referenced in any published Design, removing
+   PRIMARY from its permitted classifications clears its Product Role.
+2. **PRIMARY permission removed, role locked by G2-R5.** If the SKU is referenced in a published Design, removing
+   PRIMARY is **rejected**. No override or exception workflow is introduced.
+3. **PRIMARY permission added.** Adding PRIMARY to a SKU's permitted classifications is **rejected unless** a Product
+   Role (`PANEL` or `SUPPORTING_PRODUCT`) is assigned by Admin in the same change. No default role.
+4. Only Admin performs these changes (G2-R5). Product Truth remains the sole owner of permitted classification and
+   role.
+
+This is a new restriction on Product Truth maintenance: today Admin may change a SKU's permitted classifications
+freely, including on SKUs already in use.
+
+**Observations recorded with G2-R5b (not decided):**
+- *SKU creation.* G2-R5 says the role is not required at SKU creation. It is not stated whether creating a SKU with
+  PRIMARY already permitted counts as "adding PRIMARY" under point 3, which would require the role at creation.
+- *Existing SKUs.* Point 3 governs new grants of PRIMARY. SKUs that already carry PRIMARY when the role is introduced
+  are governed by the migration rules (MIG-01), which remain open.
+
+Scope: G2-R5b only. G2-R10, MIG-01, MIG-02 and REV-2, REV-3, REV-5, REV-6, REV-7 remain OPEN. Not implementation
+authorization.
+
 ### Status after the additional decisions
 
 | Item | Status |
@@ -466,7 +492,8 @@ before that first project use. Left for the owner; the trigger is not extended b
 | G2 Product Truth contract update (G2-R1 to G2-R8) | DRAFTED (`docs/contracts/g2-amendment-primary-product-role-v1.0.md`). **G2-R1 to G2-R8 APPROVED** 2026-12-04 (G2-R5 decided separately); not yet reconciled into G2 |
 | G2-R9 (BOM at most one; completeness stays with Design/Project) | **APPROVED** 2026-12-04 |
 | G2-R5 | **APPROVED** 2026-12-04: Admin only; immutable once referenced in a published Design |
-| G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
+| G2-R5b | **APPROVED** 2026-12-04: PRIMARY removal clears the role if not locked, rejected if locked; adding PRIMARY requires a role in the same change |
+| G2-R10, MIG-01, MIG-02 | OPEN |
 | REV-2 to REV-7 | No approval granted |
 | C-12 implementation (BOM and placement) | BLOCKED on G2 |
 | F-12 | OPEN (FAIL) until implementation and regression tests are complete |

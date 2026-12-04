@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 (revision 4: G2-R1 to G2-R9 approved 2026-12-04; G2-R5b, G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open) |
+| **Version** | 1.0 (revision 5: G2-R1 to G2-R9 and G2-R5b approved 2026-12-04; G2-R10, MIG-01, MIG-02 and REV-2 to REV-7 open) |
 | **Status** | **DRAFT — OWNER APPROVAL REQUIRED** |
 | **Contract dependency** | G2 Implementation Contract Specification v1.0, Product Truth section |
 | **Related owner decisions** | OD-C12 decisions 1–7 (binding) |
@@ -325,8 +325,25 @@ Actual BOM or a TPS without ever being referenced in a published Design. G2-R5 d
 mutable, or whether a role is required before that first project use. This is left to the owner; it is not resolved
 here by extending the trigger.
 
-**[REV-4]** It must also address what happens to the role when a SKU's permitted classifications change: PRIMARY added
-(a role becomes required) or PRIMARY removed (the role becomes not applicable). **G2-R5b.**
+**[REV-4] G2-R5b: APPROVED by the owner, 2026-12-04 (binding).** Role when a SKU's permitted classifications change:
+
+1. **PRIMARY permission removed, role not locked.** If the SKU is not referenced in any published Design, removing
+   PRIMARY from its permitted classifications clears its Product Role.
+2. **PRIMARY permission removed, role locked by G2-R5.** If the SKU is referenced in a published Design, removing
+   PRIMARY is **rejected**. No override or exception workflow is introduced.
+3. **PRIMARY permission added.** Adding PRIMARY to a SKU's permitted classifications is **rejected unless** a Product
+   Role (`PANEL` or `SUPPORTING_PRODUCT`) is assigned by Admin in the same change. No default role.
+4. Only Admin performs these changes (G2-R5). Product Truth remains the sole owner of permitted classification and
+   role.
+
+This is a new restriction on Product Truth maintenance: today Admin may change a SKU's permitted classifications
+freely, including on SKUs already in use.
+
+**Observations recorded with G2-R5b (not decided):**
+- *SKU creation.* G2-R5 says the role is not required at SKU creation. It is not stated whether creating a SKU with
+  PRIMARY already permitted counts as "adding PRIMARY" under point 3, which would require the role at creation.
+- *Existing SKUs.* Point 3 governs new grants of PRIMARY. SKUs that already carry PRIMARY when the role is introduced
+  are governed by the migration rules (MIG-01), which remain open.
 
 A role change must not silently invalidate existing published or protected business records. The exact immutability
 and change-control policy remains pending approval.
@@ -377,7 +394,7 @@ The Product Truth role implementation cannot be accepted until:
 | G2-R3 | If a SKU is permitted under PRIMARY and another classification, does the role apply only to its PRIMARY use? | APPROVE | **APPROVED 2026-12-04**: The role applies only to the SKU's PRIMARY use. |
 | G2-R4 | Does Product Truth exclusively own and persist the role? | APPROVE | **APPROVED 2026-12-04**: Product Truth exclusively owns and persists the role. |
 | G2-R5 | Who can assign or change the role, and when is it immutable? | **OWNER DECISION REQUIRED** | **APPROVED 2026-12-04**: Admin only; role assigned before first use in a published Design; immutable once referenced in a published Design; later changes rejected, no override (§10) |
-| G2-R5b | What happens to the role when a SKU's permitted classifications gain or lose PRIMARY? [REV-4] | **OWNER DECISION REQUIRED (kept open)** | |
+| G2-R5b | What happens to the role when a SKU's permitted classifications gain or lose PRIMARY? [REV-4] | **OWNER DECISION REQUIRED** | **APPROVED 2026-12-04**: removal clears the role if not locked, rejected if locked by G2-R5; adding PRIMARY requires a role in the same change (§10) |
 | G2-R6 | Do placement and BOM counting use PANEL-role SKUs only? | APPROVE | **APPROVED 2026-12-04**: Placement and BOM cardinality count PANEL-role SKUs / lines only. |
 | G2-R7 | Must supporting products reference their Primary in the same Zone? | APPROVE | **APPROVED 2026-12-04**: A supporting product anchors to its owning PANEL-role Primary in the same Zone. |
 | G2-R8 | Does `installation_product` keep its existing meaning? | APPROVE | **APPROVED 2026-12-04**: `installation_product` keeps its existing meaning. |
@@ -398,7 +415,7 @@ The Product Truth role implementation cannot be accepted until:
 | REV-1 (§7.1, at most one; links G2-R9) | **Accepted 2026-12-04** |
 | REV-2 (§6.4, replacement rules not approved here) | |
 | REV-3 (§6.1, supporting placements; links G2-R10) | |
-| REV-4 (§10, permitted-classification changes; links G2-R5b) | |
+| REV-4 (§10, permitted-classification changes; links G2-R5b) | **Accepted 2026-12-04** (decided as G2-R5b) |
 | REV-5 (§5, API behaviour depends on MIG-01) | |
 | REV-6 (§9.1, explicit sample SKU ids) | |
 | REV-7 (§12, F-06 added) | |
@@ -406,8 +423,7 @@ The Product Truth role implementation cannot be accepted until:
 ## 14. Approval statement
 
 Approval of this amendment establishes the Product Truth role contract for implementation. It does not establish
-overall G2 completion and does not authorize implementation of unresolved provisions (G2-R5, G2-R5b, G2-R10, MIG-01,
-MIG-02).
+overall G2 completion and does not authorize implementation of unresolved provisions (G2-R10, MIG-01, MIG-02).
 
 **Approval progress (2026-12-04):**
 
@@ -416,12 +432,14 @@ MIG-02).
 | G2-R1, G2-R2, G2-R3, G2-R4, G2-R6, G2-R7, G2-R8 | APPROVED as proposed |
 | G2-R5 | APPROVED: Admin only; immutable once referenced in a published Design (§10) |
 | G2-R9 (REV-1) | APPROVED, wording in §7.1 |
-| G2-R5b, G2-R10, MIG-01, MIG-02 | OPEN |
-| REV-2 to REV-7 | No approval granted |
+| G2-R5b (REV-4) | APPROVED (§10) |
+| G2-R10, MIG-01, MIG-02 | OPEN |
+| REV-2, REV-3, REV-5, REV-6, REV-7 | No approval granted |
+| Observations on G2-R5b: SKU creation with PRIMARY; existing PRIMARY SKUs (MIG-01) | Recorded, not decided (§10) |
 | Observation on G2-R5: SKUs that enter a project only through Consultant replacement (A-11) | Recorded, not decided (§10) |
 
-G2-R1 to G2-R9 are approved. The amendment is **not fully approved** while G2-R5b, G2-R10, MIG-01, MIG-02 and
-REV-2 to REV-7 are open, and it must still be reconciled into G2. No implementation authorization is granted.
+G2-R1 to G2-R9 and G2-R5b are approved. The amendment is **not fully approved** while G2-R10, MIG-01, MIG-02 and
+REV-2, REV-3, REV-5, REV-6 and REV-7 are open, and it must still be reconciled into G2. No implementation authorization is granted.
 
 - OD-Q33 remains frozen.
 - OD-C12 remains binding.
