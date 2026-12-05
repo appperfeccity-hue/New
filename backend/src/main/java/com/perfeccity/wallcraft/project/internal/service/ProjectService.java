@@ -231,6 +231,7 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public BomCalculationResult previewActualBom(String id, List<ProjectCommands.ActualBomLineCommand> lines) {
         ProjectConfiguration p = get(id);
+        rejectMalformed(lines);
         List<String> structural = new ArrayList<>();
         List<ActualBomValidation.LineInput> inputs = toInputs(p, lines, structural);
         Map<String, ProductSpecification> specs = products.getProducts(lines.stream()
@@ -250,6 +251,28 @@ public class ProjectService {
             }
         }
         return new BomCalculationResult(result.bomLabel(), result.totals(), all);
+    }
+
+    /**
+     * Rejects request lines that cannot be interpreted at all (D-01, D-02): a null line element or a classification
+     * that is not one of PRIMARY, OPTION, ADD_ON. Answered with a 422 problem in the project module's own format
+     * before any conversion, instead of an unhandled server error. A missing classification stays permitted here;
+     * whether it is allowed for the SKU is decided by the existing Actual BOM validation.
+     */
+    private static void rejectMalformed(List<ProjectCommands.ActualBomLineCommand> lines) {
+        List<String> problems = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            ProjectCommands.ActualBomLineCommand l = lines.get(i);
+            if (l == null) {
+                problems.add("Entry " + (i + 1) + " of the lines list is empty");
+            } else if (!ActualBomValidation.isKnownClassification(l.classification())) {
+                problems.add("Line " + l.lineNo() + ": classification '" + l.classification()
+                        + "' is not one of " + ActualBomValidation.KNOWN_CLASSIFICATIONS);
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw ProjectProblem.rejected("ACTUAL_BOM_INVALID", "The Actual BOM request is malformed", problems);
+        }
     }
 
     /** PREPARE: the Consultant adjusts the Actual BOM. Invalid combinations are rejected here (BR-102, AC-44). */

@@ -337,6 +337,7 @@ public class DesignService {
     @Transactional(readOnly = true)
     public BomCalculationResult previewReferenceBom(String designId, List<DesignCommands.ReferenceBomLineCommand> lines) {
         DesignTemplate design = get(designId);
+        rejectMalformed(lines);
         List<String> structural = new ArrayList<>();
         List<ReferenceBomValidation.LineInput> inputs = toInputs(design, lines, structural);
         Map<String, ProductSpecification> specs = skuValidator.load(lines.stream()
@@ -353,6 +354,28 @@ public class DesignService {
                             BomCalculationResult.Level.LINE, null, String.valueOf(l.lineNo()), m)));
         }
         return new BomCalculationResult(result.bomLabel(), result.totals(), extra);
+    }
+
+    /**
+     * Rejects request lines that cannot be interpreted at all (D-01, D-02): a null line element or a classification
+     * that is not one of PRIMARY, OPTION, ADD_ON. Answered with a 422 problem in the design module's own format
+     * before any conversion, instead of an unhandled server error. A missing classification stays permitted here;
+     * whether it is allowed for the SKU is decided by the existing Reference BOM validation.
+     */
+    private static void rejectMalformed(List<DesignCommands.ReferenceBomLineCommand> lines) {
+        List<String> problems = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            DesignCommands.ReferenceBomLineCommand l = lines.get(i);
+            if (l == null) {
+                problems.add("Entry " + (i + 1) + " of the lines list is empty");
+            } else if (!ReferenceBomValidation.isKnownClassification(l.classification())) {
+                problems.add("Line " + l.lineNo() + ": classification '" + l.classification()
+                        + "' is not one of " + ReferenceBomValidation.KNOWN_CLASSIFICATIONS);
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw DesignProblem.rejected("REFERENCE_BOM_INVALID", "The Reference BOM request is malformed", problems);
+        }
     }
 
     /** Replaces the Reference BOM. Validated on save; an invalid BOM is rejected by the design module (BR-102). */

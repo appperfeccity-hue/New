@@ -310,6 +310,25 @@ class WallcraftFlowIntegrationTest {
         assertThat(project.get("actualBomState").asText()).isEqualTo("PREPARED");
         assertThat(project.get("actualBom")).hasSize(4);
 
+        // D-01 / D-02: malformed Actual BOM requests are rejected with the project module's 422 problem, not a 500,
+        // on both preview and save, and a rejected save leaves the prepared Actual BOM untouched.
+        for (Object lines : malformedLines(projectLine(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null),
+                projectLine(1, layoutId, z1, PRIMARY, "FOO", 24, "PCS", null),
+                projectLine(1, layoutId, z1, PRIMARY, "primary", 24, "PCS", null))) {
+            for (MockHttpServletRequestBuilder req : List.of(
+                    post("/api/project/projects/" + projectId + "/actual-bom/preview"),
+                    put("/api/project/projects/" + projectId + "/actual-bom"))) {
+                call(req, "consultant", Map.of("lines", lines))
+                        .andExpect(status().isUnprocessableEntity())
+                        .andExpect(jsonPath("$.code").value("ACTUAL_BOM_INVALID"))
+                        .andExpect(jsonPath("$.module").value("project"))
+                        .andExpect(jsonPath("$.violations").isNotEmpty());
+            }
+        }
+        JsonNode unchanged = ok(get("/api/project/projects/" + projectId), "consultant", null);
+        assertThat(unchanged.get("actualBomState").asText()).isEqualTo("PREPARED");
+        assertThat(unchanged.get("actualBom").toString()).isEqualTo(project.get("actualBom").toString());
+
         // OD-Q33 level C: the Consultant has no way to add a Primary placement to a Zone.
         long anyZone = project.get("layouts").get(0).get("zones").get(0).get("sourceZoneId").asLong();
         call(post("/api/project/projects/" + projectId + "/zones/" + anyZone + "/placements"), "consultant",
@@ -431,6 +450,54 @@ class WallcraftFlowIntegrationTest {
         ok(delete("/api/design/designs/" + designId + "/placements/"
                 + source.get("layouts").get(0).get("zones").get(1).get("placements").get(0).get("placementId").asLong()),
                 "designer", null);
+    }
+
+    @Test
+    @Order(4)
+    void malformedReferenceBomRequestsAreRejectedWithoutServerError() throws Exception {
+        // D-01 / D-02 regression: unknown or wrongly cased classifications and null line elements must produce the
+        // design module's 422 problem on validate and on save, and a rejected save must not change the stored BOM.
+        JsonNode design = ok(post("/api/design/designs"), "designer",
+                Map.of("name", "Malformed input probe", "wallType", "STRAIGHT"));
+        String designId = design.get("designId").asText();
+        long layoutId = design.get("layouts").get(0).get("layoutId").asLong();
+        Map<String, Object> valid = bomLine(1, layoutId, null, PRIMARY, "PRIMARY", 3, "PCS", null);
+        ok(put("/api/design/designs/" + designId + "/reference-bom"), "designer", Map.of("lines", List.of(valid)));
+        String stored = ok(get("/api/design/designs/" + designId), "designer", null).get("referenceBom").toString();
+
+        for (Object lines : malformedLines(valid, bomLine(1, layoutId, null, PRIMARY, "FOO", 3, "PCS", null),
+                bomLine(1, layoutId, null, PRIMARY, "primary", 3, "PCS", null))) {
+            for (MockHttpServletRequestBuilder req : List.of(
+                    post("/api/design/designs/" + designId + "/reference-bom/validate"),
+                    put("/api/design/designs/" + designId + "/reference-bom"))) {
+                call(req, "designer", Map.of("lines", lines))
+                        .andExpect(status().isUnprocessableEntity())
+                        .andExpect(jsonPath("$.code").value("REFERENCE_BOM_INVALID"))
+                        .andExpect(jsonPath("$.module").value("design"))
+                        .andExpect(jsonPath("$.violations").isNotEmpty());
+            }
+        }
+        assertThat(ok(get("/api/design/designs/" + designId), "designer", null).get("referenceBom").toString())
+                .isEqualTo(stored);
+
+        // The guard does not reject well-formed input: the valid line still validates, including with a null
+        // classification left to the existing BOM validation.
+        ok(post("/api/design/designs/" + designId + "/reference-bom/validate"), "designer",
+                Map.of("lines", List.of(valid)));
+        call(post("/api/design/designs/" + designId + "/reference-bom/validate"), "designer", Map.of("lines",
+                List.of(valid, bomLine(2, layoutId, null, ADHESIVE, null, 1, "TUBE", null))))
+                .andExpect(status().isOk());
+    }
+
+    /** Request bodies for the D-01 / D-02 regression: unknown, wrongly cased, null-only and mixed null lines. */
+    private static List<Object> malformedLines(Map<String, Object> valid, Map<String, Object> unknownClassification,
+                                               Map<String, Object> lowerCaseClassification) {
+        java.util.List<Object> onlyNull = new ArrayList<>();
+        onlyNull.add(null);
+        java.util.List<Object> mixedNull = new ArrayList<>();
+        mixedNull.add(valid);
+        mixedNull.add(null);
+        return List.of(List.of(unknownClassification), List.of(lowerCaseClassification), onlyNull, mixedNull);
     }
 
     private static String pdfText(byte[] pdf) throws Exception {

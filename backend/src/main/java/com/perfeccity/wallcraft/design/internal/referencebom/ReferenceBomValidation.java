@@ -24,6 +24,15 @@ public class ReferenceBomValidation {
         this.bomCalculation = bomCalculation;
     }
 
+    /** The classification names accepted on a BOM line, as defined by the BOM Calculation input contract. */
+    public static final java.util.List<String> KNOWN_CLASSIFICATIONS = java.util.Arrays.stream(
+            BomCalculationRequest.Classification.values()).map(Enum::name).toList();
+
+    /** True for a null classification (decided later by validation) or an exact, known classification name. */
+    public static boolean isKnownClassification(String classification) {
+        return classification == null || KNOWN_CLASSIFICATIONS.contains(classification);
+    }
+
     public record LineInput(int lineNo, String layoutLabel, String zoneLabel, String skuId, String classification,
                             java.math.BigDecimal quantity, String unit, Integer primaryAnchorLineNo) {
     }
