@@ -27,8 +27,6 @@ import com.perfeccity.wallcraft.project.internal.tpsassociation.ProjectTpsDocume
 import com.perfeccity.wallcraft.project.internal.tpsassociation.TpsRequestFactory;
 import com.perfeccity.wallcraft.tps.api.TpsDocumentReference;
 import com.perfeccity.wallcraft.tps.api.TpsGenerationApi;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -449,7 +447,8 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public ProjectConfiguration get(String id) {
-        return projects.findById(id).orElseThrow(() -> ProjectProblem.notFound("Project " + id));
+        return projects.findById(id).filter(ProjectAccess::accessible)
+                .orElseThrow(() -> ProjectProblem.notFound("Project " + id));
     }
 
     /**
@@ -459,7 +458,8 @@ public class ProjectService {
      * validate/approve/protect reads the project, and a save that arrives after protection sees PROTECTED.
      */
     private ProjectConfiguration getForUpdate(String id) {
-        return projects.findByIdForUpdate(id).orElseThrow(() -> ProjectProblem.notFound("Project " + id));
+        return projects.findByIdForUpdate(id).filter(ProjectAccess::accessible)
+                .orElseThrow(() -> ProjectProblem.notFound("Project " + id));
     }
 
     private ProjectConfiguration preparing(String id) {
@@ -480,7 +480,6 @@ public class ProjectService {
     }
 
     private static String currentUser() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth == null ? null : auth.getName();
+        return ProjectAccess.currentUser();
     }
 }

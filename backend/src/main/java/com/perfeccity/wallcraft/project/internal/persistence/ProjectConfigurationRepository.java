@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public interface ProjectConfigurationRepository extends JpaRepository<ProjectConfiguration, String> {
 
-    List<ProjectConfiguration> findAllByOrderByUpdatedAtDesc();
+    List<ProjectConfiguration> findByCreatedByOrderByUpdatedAtDesc(String createdBy);
 
     /**
      * Loads the project and takes its row lock ({@code SELECT … FOR UPDATE}) until the transaction ends. Every

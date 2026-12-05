@@ -16,8 +16,8 @@ import static com.perfeccity.wallcraft.security.internal.accesspolicy.WallcraftR
  *  /api/product/**                 read: ADMIN, DESIGNER, CONSULTANT   write: ADMIN
  *  /api/design/library/published/** read: DESIGNER, CONSULTANT
  *  /api/design/**                  DESIGNER
- *  /api/project/**                 CONSULTANT
- *  /api/tps/**                     CONSULTANT
+ *  /api/project/**                 CONSULTANT (record-level: own projects only, enforced by the project module)
+ *  /api/tps/**                     nobody: TPS documents are reached only through their project (N-01)
  * </pre>
  */
 public final class AccessRules {
@@ -36,9 +36,10 @@ public final class AccessRules {
                 .requestMatchers(HttpMethod.GET, "/api/design/library/published", "/api/design/library/published/**")
                 .hasAnyRole(DESIGNER.name(), CONSULTANT.name())
                 .requestMatchers("/api/design/**").hasRole(DESIGNER.name())
-                // Project Truth — Consultant authority; TPS is Project Truth's capability.
+                // Project Truth — Consultant authority; TPS is Project Truth's capability. TPS documents are served
+                // only through /api/project/projects/{id}/tps/..., where the project module checks record access
+                // (N-01, C-09 S-A); the direct /api/tps/** routes fall through to denyAll.
                 .requestMatchers("/api/project/**").hasRole(CONSULTANT.name())
-                .requestMatchers("/api/tps/**").hasRole(CONSULTANT.name())
                 .requestMatchers("/api/**").denyAll()
                 .anyRequest().permitAll();
     }

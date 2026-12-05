@@ -10,3 +10,4 @@ wallcraft:
       - { username: admin, password: admin-pw, display-name: "Admin", role: ADMIN }
       - { username: designer, password: designer-pw, display-name: "Designer", role: DESIGNER }
       - { username: consultant, password: consultant-pw, display-name: "Consultant", role: CONSULTANT }
+      - { username: consultant2, password: consultant2-pw, display-name: "Consultant B", role: CONSULTANT }

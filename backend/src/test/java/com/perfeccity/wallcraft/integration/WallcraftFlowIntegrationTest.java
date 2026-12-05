@@ -114,7 +114,9 @@ class WallcraftFlowIntegrationTest {
             "GET,/api/design/library/published,admin,403",
             "GET,/api/project/projects,consultant,ok", "GET,/api/project/projects,designer,403", "GET,/api/project/projects,admin,403",
             "POST,/api/project/projects,designer,403",
-            "GET,/api/tps/documents/X,consultant,ok", "GET,/api/tps/documents/X,designer,403", "GET,/api/tps/documents/X,admin,403",
+            // N-01: TPS documents are reached only through their project; the direct routes are closed to all roles.
+            "GET,/api/tps/documents/X,consultant,403", "GET,/api/tps/documents/X/content,consultant,403",
+            "GET,/api/tps/documents/X,designer,403", "GET,/api/tps/documents/X,admin,403",
             "GET,/api/unknown,admin,403", "GET,/api/product/skus,anonymous,401"})
     void roleMatrix(String method, String path, String user, String expected) throws Exception {
         MockHttpServletRequestBuilder req = switch (method) {
