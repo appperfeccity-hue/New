@@ -5,9 +5,9 @@
 | **Date** | 2026-12-05 |
 | **Branch** | `ccr-37d4b53a-m4czd4` |
 | **Baseline** | `dbe6798` (= origin at start of Phase 4) |
-| **Code commit** | `4e3f9f7` DP-1 (code + tests), local |
-| **Pushed** | **No.** Awaiting explicit push authorization |
-| **Status of this report** | Proposed, for owner review. Owner decision 2026-12-05: DP-1 accepted with two documented test limitations (P4-1A, §10). Push not authorized (P4-1B). No other decision closed. |
+| **Code commit** | `4e3f9f7` DP-1 (code + tests); `0cf72d0` RC-4 correction (P4-2, §8.1) |
+| **Pushed** | Yes. `4e3f9f7`…`ab53b92` pushed under P4-1B (authorized 2026-12-05); `0cf72d0` pushed under R-2 (2026-12-05) |
+| **Status of this report** | Proposed, for owner review. Owner decision 2026-12-05: DP-1 accepted with two documented test limitations (P4-1A, §10). Push authorized and done (P4-1B). RC-4 correction authorized (P4-2) and implemented in `0cf72d0` (§8.1). No other decision closed. |
 
 This report does **not** declare the implementation compliant or production-ready.
 
@@ -31,7 +31,7 @@ DP-SNAP and DP-DATA stay **OPEN**.
 | RC-1 | No lock shared by edits and publication. Both read the design, check status, then write | Publication validated one state and published another; an edit committed after publication |
 | RC-2 | `DesignTemplate` has neither `@Version` nor `@DynamicUpdate`, so a stale entity rewrites the whole row on flush | An edit that started before publication reverted the design to `DRAFT` / no reference / count 0 after publication had committed. A later publication then issued the same reference (`…-P1`) for different content |
 | RC-3 | Published content is not a snapshot; consumers read live rows guarded by status | Any write that lands after publication changes the published content (addressed by DP-1 only so far as writes can no longer land; snapshots are DP-SNAP) |
-| RC-4 | `@Modifying(clearAutomatically = true)` bulk deletes detach managed entities, so later in-memory changes are not saved | See §8. Not part of DP-1 |
+| RC-4 | `@Modifying(clearAutomatically = true)` bulk deletes detach managed entities, so later in-memory changes are not saved | See §8. Not part of DP-1; corrected separately in `0cf72d0` (P4-2, §8.1) |
 
 ## 3. Changed files (`4e3f9f7`)
 
@@ -159,6 +159,8 @@ Not run in this phase: frontend `npm` build and tests. No frontend file was chan
 
 ## 8. RC-4: investigation in the design and project modules (report only, not changed)
 
+> **Update 2026-12-05.** The correction was authorized afterwards (P4-2) and implemented in `0cf72d0`; see §8.1. The text below records the investigation as it stood when this report was written.
+
 Instruction: investigate, report separately, request authorization. **No code was changed for RC-4.**
 
 **Mechanism.** These bulk deletes run with `flushAutomatically = true, clearAutomatically = true`:
@@ -196,6 +198,34 @@ Separate owner questions, not assumed here:
   would fall under the same governance as DP-DATA.
 - **Regression tests.** Tests for RC-4 would need authorization together with the fix.
 
+### 8.1 Correction (P4-2), added 2026-12-05
+
+Authorization: owner instruction 2026-12-05, "Authorize RC-4 correction with regression tests" (P4-2).
+Commit: `0cf72d0`, pushed under R-2.
+
+| File | Change |
+|---|---|
+| `backend/src/main/java/com/perfeccity/wallcraft/design/internal/persistence/ReferenceBomLineRepository.java` | `deleteAllForDesign`, `deleteAllForLayout`: `@Modifying(flushAutomatically = true, clearAutomatically = true)` → `@Modifying(flushAutomatically = true)` |
+| `backend/src/main/java/com/perfeccity/wallcraft/project/internal/persistence/ActualBomLineRepository.java` | `deleteAllForProject`: same change |
+| `backend/src/test/java/com/perfeccity/wallcraft/integration/BulkDeletePersistenceIntegrationTest.java` | New. 5 integration tests (Testcontainers PostgreSQL), one per RC-4 path, asserting on the database rows rather than the HTTP response |
+
+The first option in §8 was taken: remove `clearAutomatically` and keep `flushAutomatically`.
+
+Test evidence:
+- Before the fix (`ab53b92` with the new tests): 5 of 5 failed, each on its own defect, e.g. `expected: 5000 but was: 4000` (RC-4b), unchanged fingerprint (RC-4c), unchanged `updated_at` (RC-4a, RC-4d).
+- After the fix: `mvn -B clean verify`, 165 tests, 0 failures, 0 errors, 0 skipped. Two separate runs.
+- RC-4d `copyReferenceBom`, previously established only by reading (§8), is now covered by a test that failed before the fix.
+- Frontend not run (backend-only change).
+
+Limitations:
+- The RC-4a/RC-4d assertions compare `updated_at` with "strictly after". They would fail spuriously if setup and save fell within one timestamp tick. Not observed.
+- Without clearing, stale BOM-line entities could remain in the persistence context after a bulk delete within the same transaction. The full suite passes, but this has not been analysed call site by call site.
+- Existing rows already in the RC-4b/RC-4c state are not inspected or repaired (P4-3, OPEN).
+
+Owner acceptance of the correction is not recorded (§10, P4-2).
+
+This section does not declare the implementation compliant or production-ready.
+
 ## 9. Remaining risks (not addressed by DP-1)
 
 1. **No snapshot (DP-SNAP, OPEN).** Published content is still the live rows. DP-1 stops writes while PUBLISHED, but
@@ -212,7 +242,7 @@ Separate owner questions, not assumed here:
    `SOURCE_UNAVAILABLE`, not in a mixed copy. Not tested.
 5. **No lock timeout.** A long-running request on a design blocks other writers to that design without limit.
    Operationally small (single-design scope), but there is no `lock_timeout` setting.
-6. **RC-4** (§8), pre-existing, open.
+6. **RC-4** (§8): code defect corrected in `0cf72d0` (§8.1). Existing rows already in the RC-4b/RC-4c state remain unexamined (P4-3, OPEN).
 7. **Rename, edit-first ordering.** Not covered by a deterministic test (§5.1).
 
 ## 10. Owner decisions requested
@@ -220,8 +250,8 @@ Separate owner questions, not assumed here:
 | # | Decision | Status |
 |---|---|---|
 | P4-1A | Accept DP-1 as implemented in `4e3f9f7` | **ACCEPTED 2026-12-05, with documented limitations L-1 and L-2 below** |
-| P4-1B | Authorize the push of the local commits | NOT AUTHORIZED |
-| P4-2 | RC-4 correction (§8): authorize the fix in the design and project modules, with tests | OPEN |
+| P4-1B | Authorize the push of the local commits | AUTHORIZED 2026-12-05 ("Authorize push of all seven commits"); pushed |
+| P4-2 | RC-4 correction (§8): authorize the fix in the design and project modules, with tests | AUTHORIZED 2026-12-05 ("Authorize RC-4 correction with regression tests"); implemented in `0cf72d0`; committed (R-1) and pushed (R-2). Owner acceptance: not recorded (OPEN) |
 | P4-3 | RC-4b/RC-4c existing data: inspect and/or repair? | OPEN (with DP-DATA) |
 | DP-SNAP | Immutable publication snapshots / publication versions | OPEN, unchanged |
 | DP-DATA | Historical reference and publication-content repair | OPEN, unchanged |
@@ -240,4 +270,4 @@ No stop condition from the Phase 4 instruction was triggered for DP-1 itself:
 - DP-1 serializes every tested ordering;
 - no new business rule, migration, data repair or architectural change was needed.
 
-RC-4 was reported instead of fixed.
+RC-4 was reported instead of fixed within Phase 4. It was corrected afterwards under P4-2 (§8.1).

@@ -662,8 +662,19 @@ Owner instruction: "Accept DP-1 with the two test gaps as documented limitations
 
 | ID | Decision | Implemented | Not decided by this instruction |
 |---|---|---|---|
-| P4-1A / DP-1 | **ACCEPTED with documented limitations.** Design-row locking (`SELECT … FOR UPDATE`) for every design edit and for publish, unpublish and delete. Limitations: L-1, the SKU-replacement edit-first test does not discriminate pre-fix from fixed code; L-2, there is no deterministic rename edit-first test. Neither ordering is regression-protected. | `4e3f9f7` | P4-1B push (NOT AUTHORIZED); closing L-1 / L-2; RC-4 (P4-2); RC-4 data (P4-3); lock-wait timeout (P4-4); DP-SNAP; DP-DATA |
+| P4-1A / DP-1 | **ACCEPTED with documented limitations.** Design-row locking (`SELECT … FOR UPDATE`) for every design edit and for publish, unpublish and delete. Limitations: L-1, the SKU-replacement edit-first test does not discriminate pre-fix from fixed code; L-2, there is no deterministic rename edit-first test. Neither ordering is regression-protected. | `4e3f9f7` | P4-1B push (NOT AUTHORIZED at the time of this entry; see follow-up below); closing L-1 / L-2; RC-4 (P4-2); RC-4 data (P4-3); lock-wait timeout (P4-4); DP-SNAP; DP-DATA |
 
 Records and evidence: `docs/audit/2026-12-05-remediation/11-phase4-dp1-design-publication-locking.md` §5 and §10.
 This register records **only** this decision.
 
+---
+
+## Remediation Phase 4 follow-up (2026-12-05)
+
+| ID | Record | Implemented | Not decided by these instructions |
+|---|---|---|---|
+| P4-1B | **AUTHORIZED and done.** Owner instruction: "Authorize push of all seven commits". `4e3f9f7`…`ab53b92` pushed. | — | — |
+| P4-2 | **AUTHORIZED; implemented.** Owner instruction: "Authorize RC-4 correction with regression tests". `clearAutomatically` removed from the three bulk BOM-line deletes; 5 regression tests. Committed (R-1) and pushed (R-2). | `0cf72d0` | Owner acceptance of the correction (not recorded; OPEN); P4-3 (existing RC-4b/RC-4c rows); P4-4; DP-SNAP; DP-DATA; L-1 / L-2 |
+
+Records and evidence: `docs/audit/2026-12-05-remediation/11-phase4-dp1-design-publication-locking.md` §8.1 and §10.
+This register records **only** these items.
