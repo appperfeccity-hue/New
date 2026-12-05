@@ -15,5 +15,7 @@ else here is a baseline record, a plan, a proposal or an open decision.
 | 08 | [Owner decisions required](08-owner-decisions-required.md) |
 | 09 | [Final remediation summary](09-final-remediation-summary.md) |
 | 10 | [Phase 2: R-01 row locking and N-01 creator-only access, implemented](10-phase2-r01-n01-remediation.md) |
+| 11 | [Phase 4: DP-1 design publication locking, implemented; RC-4 reported (proposed report)](11-phase4-dp1-design-publication-locking.md) |
 
 `evidence/live-probe.py` is the script used for the live probes in reports 01, 03, 07 and 10. It is not part of the build.
+`evidence/phase4-probe.py` is the script used for the live probes in report 11. It is not part of the build.
