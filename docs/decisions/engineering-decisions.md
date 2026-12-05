@@ -674,7 +674,7 @@ This register records **only** this decision.
 | ID | Record | Implemented | Not decided by these instructions |
 |---|---|---|---|
 | P4-1B | **AUTHORIZED and done.** Owner instruction: "Authorize push of all seven commits". `4e3f9f7`…`ab53b92` pushed. | — | — |
-| P4-2 | **AUTHORIZED; implemented.** Owner instruction: "Authorize RC-4 correction with regression tests". `clearAutomatically` removed from the three bulk BOM-line deletes; 5 regression tests. Committed (R-1) and pushed (R-2). | `0cf72d0` | Owner acceptance of the correction (not recorded; OPEN); P4-3 (existing RC-4b/RC-4c rows); P4-4; DP-SNAP; DP-DATA; L-1 / L-2 |
+| P4-2 | **ACCEPTED with documented limitations.** Owner instruction: "Authorize RC-4 correction with regression tests"; acceptance by owner decision 2026-12-05 (option B). `clearAutomatically` removed from the three bulk BOM-line deletes; 5 regression tests. Committed (R-1) and pushed (R-2). Limitations: RL-1, the `updated_at` assertions could fail spuriously within one timestamp tick; RL-2, stale-entity safety rests on code reading at `0cf72d0`, with no guard test. | `0cf72d0` | Closing RL-1 / RL-2; P4-3 (existing RC-4b/RC-4c rows); P4-4; DP-SNAP; DP-DATA; L-1 / L-2 |
 
 Records and evidence: `docs/audit/2026-12-05-remediation/11-phase4-dp1-design-publication-locking.md` §8.1 and §10.
 This register records **only** these items.

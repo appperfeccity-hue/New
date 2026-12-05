@@ -219,10 +219,22 @@ Test evidence:
 
 Limitations:
 - The RC-4a/RC-4d assertions compare `updated_at` with "strictly after". They would fail spuriously if setup and save fell within one timestamp tick. Not observed.
-- Without clearing, stale BOM-line entities could remain in the persistence context after a bulk delete within the same transaction. The full suite passes, but this has not been analysed call site by call site.
+- Without clearing, an entity of the deleted type loaded earlier in the same transaction would stay managed after its row was deleted. **Call-site analysis (by reading the code at `0cf72d0`):** none of the four call paths loads such an entity before its bulk delete.
+  - `DesignService.resetGeometry` (via `resize`, `processGeometry`): Placements and BOM lines are only counted, not loaded. Zones are deleted through JPA; Placements go by database cascade, but none were loaded.
+  - `DesignService.saveReferenceBom`: no `ReferenceBomLine` entities loaded.
+  - `ProjectService.copyReferenceBomInto` and `saveActualBom`: no `ActualBomLine` entities loaded. The design-side Reference BOM views are a different entity and table.
+
+  This is evidence by reading, not a test. A future change that loads such entities first would reintroduce the exposure (RL-2).
 - Existing rows already in the RC-4b/RC-4c state are not inspected or repaired (P4-3, OPEN).
 
-Owner acceptance of the correction is not recorded (§10, P4-2).
+**Documented limitations (accepted with P4-2).** Owner decision 2026-12-05: option B, "accept with documented limitations".
+
+| # | Limitation | Consequence |
+|---|---|---|
+| RL-1 | The RC-4a/RC-4d assertions compare `updated_at` with "strictly after". They would fail spuriously if setup and save fell within one database timestamp tick. Not observed in the two post-fix runs. | A theoretical flaky-test risk. The failure direction is a spurious failure, not a false pass. |
+| RL-2 | The stale-entity safety above rests on code reading at `0cf72d0`. No test guards against a future change that loads BOM lines or Placements before one of these deletes in the same transaction. | Such a change would not be detected. |
+
+Closing RL-1 or RL-2 needs separate authorization, because it changes tests.
 
 This section does not declare the implementation compliant or production-ready.
 
@@ -251,7 +263,7 @@ This section does not declare the implementation compliant or production-ready.
 |---|---|---|
 | P4-1A | Accept DP-1 as implemented in `4e3f9f7` | **ACCEPTED 2026-12-05, with documented limitations L-1 and L-2 below** |
 | P4-1B | Authorize the push of the local commits | AUTHORIZED 2026-12-05 ("Authorize push of all seven commits"); pushed |
-| P4-2 | RC-4 correction (§8): authorize the fix in the design and project modules, with tests | AUTHORIZED 2026-12-05 ("Authorize RC-4 correction with regression tests"); implemented in `0cf72d0`; committed (R-1) and pushed (R-2). Owner acceptance: not recorded (OPEN) |
+| P4-2 | RC-4 correction (§8): authorize the fix in the design and project modules, with tests | AUTHORIZED 2026-12-05 ("Authorize RC-4 correction with regression tests"); implemented in `0cf72d0`; committed (R-1) and pushed (R-2). **ACCEPTED 2026-12-05, with documented limitations RL-1 and RL-2 (§8.1)** |
 | P4-3 | RC-4b/RC-4c existing data: inspect and/or repair? | OPEN (with DP-DATA) |
 | DP-SNAP | Immutable publication snapshots / publication versions | OPEN, unchanged |
 | DP-DATA | Historical reference and publication-content repair | OPEN, unchanged |
