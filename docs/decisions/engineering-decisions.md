@@ -653,3 +653,17 @@ Owner instruction: "Close ED-01 and Q-06 on the verified evidence".
 | ED-01 / Q-06 | **CLOSED.** The selected Spring Modulith version is 1.4.14. In this version, an omitted `allowedDependencies` is unrestricted (default "open" token), an explicit `{}` permits no dependency, and the `"module :: api"` form is enforced. Every module therefore declares its dependencies explicitly, as in G4 v1.0 — Documentation Corrigendum C1 §12.1. | `ApplicationModule.allowedDependencies` default inspected with `javap` in `spring-modulith-api-1.4.14.jar`. Phase 5 negative probe, run in a scratch copy only: undeclared `bomcalculation → product :: api` and `tps → design :: api` were rejected by `ArchitectureTest.verifiesModuleStructure`. Architecture tests on HEAD: 17 passed, 0 failed. | Re-verification if the Spring Modulith version changes, as G4 §12.1 requires; AR-05; AR-06 |
 
 L3 v1.4 is not held in this repository. Its §12.17 and §16.2 still list ED-01 / Q-06 as open until the owner's document process records this closure there. This register records **only** this decision.
+
+---
+
+## Remediation Phase 4 owner decisions (2026-12-05)
+
+Owner instruction: "Accept DP-1 with the two test gaps as documented limitations".
+
+| ID | Decision | Implemented | Not decided by this instruction |
+|---|---|---|---|
+| P4-1A / DP-1 | **ACCEPTED with documented limitations.** Design-row locking (`SELECT … FOR UPDATE`) for every design edit and for publish, unpublish and delete. Limitations: L-1, the SKU-replacement edit-first test does not discriminate pre-fix from fixed code; L-2, there is no deterministic rename edit-first test. Neither ordering is regression-protected. | `4e3f9f7` | P4-1B push (NOT AUTHORIZED); closing L-1 / L-2; RC-4 (P4-2); RC-4 data (P4-3); lock-wait timeout (P4-4); DP-SNAP; DP-DATA |
+
+Records and evidence: `docs/audit/2026-12-05-remediation/11-phase4-dp1-design-publication-locking.md` §5 and §10.
+This register records **only** this decision.
+

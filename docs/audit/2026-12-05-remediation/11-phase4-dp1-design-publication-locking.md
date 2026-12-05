@@ -7,7 +7,7 @@
 | **Baseline** | `dbe6798` (= origin at start of Phase 4) |
 | **Code commit** | `4e3f9f7` DP-1 (code + tests), local |
 | **Pushed** | **No.** Awaiting explicit push authorization |
-| **Status of this report** | Proposed, for owner review. It closes no decision. |
+| **Status of this report** | Proposed, for owner review. Owner decision 2026-12-05: DP-1 accepted with two documented test limitations (P4-1A, §10). Push not authorized (P4-1B). No other decision closed. |
 
 This report does **not** declare the implementation compliant or production-ready.
 
@@ -219,12 +219,22 @@ Separate owner questions, not assumed here:
 
 | # | Decision | Status |
 |---|---|---|
-| P4-1 | Accept DP-1 as implemented in `4e3f9f7`, and authorize push | OPEN |
+| P4-1A | Accept DP-1 as implemented in `4e3f9f7` | **ACCEPTED 2026-12-05, with documented limitations L-1 and L-2 below** |
+| P4-1B | Authorize the push of the local commits | NOT AUTHORIZED |
 | P4-2 | RC-4 correction (§8): authorize the fix in the design and project modules, with tests | OPEN |
 | P4-3 | RC-4b/RC-4c existing data: inspect and/or repair? | OPEN (with DP-DATA) |
 | DP-SNAP | Immutable publication snapshots / publication versions | OPEN, unchanged |
 | DP-DATA | Historical reference and publication-content repair | OPEN, unchanged |
 | P4-4 | Lock wait timeout policy | OPEN |
+
+**Documented limitations of DP-1 regression coverage (accepted with P4-1A).** Owner instruction: "Accept DP-1 with the two test gaps as documented limitations".
+
+| # | Limitation | Consequence |
+|---|---|---|
+| L-1 | `placementSkuReplacementThatStartedFirstIsTheContentThatGetsPublished` passes on both the pre-fix and the fixed code. It does not demonstrate the original defect for the SKU-replacement, edit-first ordering (§5.1). | This ordering is not regression-protected. The test remains as a behavioural check only. |
+| L-2 | No deterministic edit-first rename test exists. A rename writes only `design_template`, so no table lock can hold it after its editability check (§5.1). The live probe `renameA` is evidence, not coverage. | This ordering is not regression-protected. |
+
+DP-1 is therefore not claimed to have complete concurrency regression coverage. Closing L-1 or L-2 needs separate authorization, because it changes tests and possibly test-database objects.
 
 No stop condition from the Phase 4 instruction was triggered for DP-1 itself:
 - DP-1 serializes every tested ordering;
