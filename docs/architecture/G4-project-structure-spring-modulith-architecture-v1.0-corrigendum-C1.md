@@ -1826,4 +1826,4 @@ AR-04| 11.2, 21| Diagram split into 11.2a Business Information Flow and 11.2b So
 
 Unchanged: the approval of G4 v1.0 under OD-1.4; Sections 1 to 10, 11.1, 11.3, 12.2 onward; all module boundaries, dependencies, ownership and business rules.
 Version label: G4 v1.0 — Documentation Corrigendum C1 (owner decision, 2026-12-05). The version number remains v1.0.
-Not decided by this corrigendum: closure of ED-01 / Q-06; AR-05 and AR-06.
+Not decided by this corrigendum: AR-05 and AR-06. ED-01 / Q-06 were closed separately by owner decision on 2026-12-05, on the verified Spring Modulith 1.4.14 semantics stated in Section 12.1 (recorded in docs/decisions/engineering-decisions.md).

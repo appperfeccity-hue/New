@@ -8,7 +8,7 @@ Each default is isolated in one place, so it can be replaced when the decision i
 
 | ID | Decision | Provisional developer default (requires approval) | Where |
 |---|---|---|---|
-| ED-01 | Modulith version and empty `allowedDependencies` | Spring Modulith **1.4.14**. Verified: the annotation default is an "open" token, and an explicit `{}` means *no dependencies allowed*. `security` and `infrastructure` therefore declare `{}`. | `*/package-info.java`, `ArchitectureTest` |
+| ED-01 | Modulith version and empty `allowedDependencies` | **CLOSED by owner decision 2026-12-05 (with Q-06)**; see "Architecture governance decisions (2026-12-05)" below. Spring Modulith **1.4.14**. Verified: the annotation default is an "open" token, and an explicit `{}` means *no dependencies allowed*. `security` and `infrastructure` therefore declare `{}`. | `*/package-info.java`, `ArchitectureTest` |
 | ED-02 | Precision model | Integer **micrometres** (1 mm = 1000 units), using `long` coordinates | `PrecisionModel` |
 | ED-03 | Quantization | Quantized once on input: `floor(mm × 1000 + 0.5)`. No later re-snapping. Maximum coordinate ±100 m. | `PrecisionModel.quantize` |
 | ED-04 | Tolerances | Exact integer predicates. Endpoints are equal after quantization. Area equality tolerance is 1 mm². | `PrecisionModel`, `DcelValidator` |
@@ -641,3 +641,15 @@ Records and evidence: `docs/audit/2026-12-05-remediation/10-phase2-r01-n01-remed
 This register records **only** these two decisions. A-08 (protected = immutable; TPS regeneration) is **not**
 recorded as approved: R-01 enforces the existing behaviour without deciding A-08. All other items in report 08
 remain OPEN.
+
+---
+
+## Architecture governance decisions (2026-12-05)
+
+Owner instruction: "Close ED-01 and Q-06 on the verified evidence".
+
+| ID | Decision | Evidence | Not decided by this instruction |
+|---|---|---|---|
+| ED-01 / Q-06 | **CLOSED.** The selected Spring Modulith version is 1.4.14. In this version, an omitted `allowedDependencies` is unrestricted (default "open" token), an explicit `{}` permits no dependency, and the `"module :: api"` form is enforced. Every module therefore declares its dependencies explicitly, as in G4 v1.0 — Documentation Corrigendum C1 §12.1. | `ApplicationModule.allowedDependencies` default inspected with `javap` in `spring-modulith-api-1.4.14.jar`. Phase 5 negative probe, run in a scratch copy only: undeclared `bomcalculation → product :: api` and `tps → design :: api` were rejected by `ArchitectureTest.verifiesModuleStructure`. Architecture tests on HEAD: 17 passed, 0 failed. | Re-verification if the Spring Modulith version changes, as G4 §12.1 requires; AR-05; AR-06 |
+
+L3 v1.4 is not held in this repository. Its §12.17 and §16.2 still list ED-01 / Q-06 as open until the owner's document process records this closure there. This register records **only** this decision.
