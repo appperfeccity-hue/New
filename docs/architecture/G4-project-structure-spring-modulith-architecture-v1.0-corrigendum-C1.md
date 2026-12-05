@@ -24,6 +24,8 @@ Approval: Approved by the Perfeccity owner on 2026-12-02 (Owner Approval Decisio
 
 G4 v1.0 — Documentation Corrigendum C1: owner-approved documentation corrections AR-03 (Section 12.1) and AR-04 (Section 11.2 and Section 21 caption), approved 2026-12-05. No module, dependency, ownership or business rule is added, removed or changed. See the change record at the end of this document.
 
+G4 v1.0 — Documentation Corrigendum C2: owner-approved documentation correction AR-05 (Section 3 and the package tables in Sections 4.2, 5.2, 6.2 and 8.2), approved 2026-12-05. It adds internal/web to the canonical structure and documents the three controllers permitted outside it. No module, dependency, ownership or business rule is added, removed or changed. See the change record at the end of this document.
+
 ---
 
 1. ARCHITECTURAL FOUNDATION
@@ -205,7 +207,8 @@ perfeccity-wallcraft-os/
 │       │   │               │       ├── specifications/
 │       │   │               │       ├── bomclassification/
 │       │   │               │       ├── persistence/
-│       │   │               │       └── service/
+│       │   │               │       ├── service/
+│       │   │               │       └── web/
 │       │   │               │
 │       │   │               ├── design/
 │       │   │               │   ├── package-info.java
@@ -226,7 +229,8 @@ perfeccity-wallcraft-os/
 │       │   │               │       ├── library/
 │       │   │               │       ├── geometry/
 │       │   │               │       ├── persistence/
-│       │   │               │       └── service/
+│       │   │               │       ├── service/
+│       │   │               │       └── web/
 │       │   │               │
 │       │   │               ├── project/
 │       │   │               │   ├── package-info.java
@@ -246,7 +250,8 @@ perfeccity-wallcraft-os/
 │       │   │               │       ├── lifecycle/
 │       │   │               │       ├── tpsassociation/
 │       │   │               │       ├── persistence/
-│       │   │               │       └── service/
+│       │   │               │       ├── service/
+│       │   │               │       └── web/
 │       │   │               │
 │       │   │               ├── bomcalculation/
 │       │   │               │   ├── package-info.java
@@ -274,7 +279,8 @@ perfeccity-wallcraft-os/
 │       │   │               │       ├── generation/
 │       │   │               │       ├── document/
 │       │   │               │       ├── validation/
-│       │   │               │       └── storage/
+│       │   │               │       ├── storage/
+│       │   │               │       └── web/
 │       │   │               │
 │       │   │               ├── security/
 │       │   │               │   ├── package-info.java
@@ -386,6 +392,15 @@ It describes one deployable backend application, not separate applications or mi
 
 The Maven project may use a single backend module with Spring Modulith package boundaries. The package structure must not be interpreted as a requirement for independently deployable Maven modules.
 
+Controller placement (Documentation Corrigendum C2). A module's REST controllers, its HTTP adapter, are placed in its internal/web package. Controllers are module-internal: they are not part of a module's public API and are never used by another module. The following controllers are permitted outside internal/web:
+
+Controller| Package| Purpose
+DesignLibraryController| design/internal/library| Design Library endpoints
+CurrentUserController| security/internal/authentication| Current authenticated user endpoint
+SpaForwardingController| infrastructure/internal/configuration| Forwards frontend routes to the single-page application
+
+No other controller placement outside internal/web is permitted without architectural approval.
+
 ---
 
 4. PRODUCT MODULE
@@ -416,6 +431,7 @@ specifications| Dimensions, coverage and technical specifications
 bomclassification| Permitted BOM classification
 persistence| Product-owned persistence
 service| Product business rules
+web| Product REST controllers (HTTP adapter)
 
 4.3 Product Identity
 
@@ -480,6 +496,7 @@ library| Design Library
 geometry| Design geometry validation
 persistence| Design-owned persistence
 service| Design business rules
+web| Design REST controllers (HTTP adapter)
 
 5.3 Design Geometry Hierarchy
 
@@ -583,6 +600,7 @@ lifecycle| Project lifecycle
 tpsassociation| Project-to-TPS document association
 persistence| Project-owned persistence
 service| Project business rules
+web| Project REST controllers (HTTP adapter)
 
 6.3 Project Identity
 
@@ -760,6 +778,7 @@ generation| TPS generation
 document| Document assembly
 validation| Technical document validation
 storage| TPS document storage operations
+web| TPS REST controllers (HTTP adapter)
 
 8.3 TPS Generation Input
 
@@ -1818,12 +1837,13 @@ This document defines the target software architecture. It becomes the implement
 
 ---
 
-CHANGE RECORD — G4 v1.0 — DOCUMENTATION CORRIGENDUM C1
+CHANGE RECORD — G4 v1.0 — DOCUMENTATION CORRIGENDA C1 AND C2
 
 Corrigendum| Section| Change| Basis
 AR-03| 12.1| Illustrative declarations replaced by explicit "allowedDependencies" declarations for all seven modules; verified Spring Modulith 1.4.14 semantics stated; "@NamedInterface" requirement stated for every api package| Owner approval 2026-12-05; L3 v1.4 §9.3; Phase 5 verification (annotation default inspected in spring-modulith-api 1.4.14; undeclared dependencies rejected by module verification)
 AR-04| 11.2, 21| Diagram split into 11.2a Business Information Flow and 11.2b Software Dependency Graph; caption added to Section 21 identifying it as a business model view| Owner approval 2026-12-05; L3 v1.4 §9 (Q-04, Q-05)
+AR-05 (Corrigendum C2)| 3, 4.2, 5.2, 6.2, 8.2| "web" (REST controllers, the module's HTTP adapter) added to the canonical internal structure of product, design, project and tps; Section 3 states the controller placement rule and lists the three controllers permitted outside internal/web| Owner approval 2026-12-05 (AR-05: "document the three controllers as permitted"); matches the existing implementation
 
 Unchanged: the approval of G4 v1.0 under OD-1.4; Sections 1 to 10, 11.1, 11.3, 12.2 onward; all module boundaries, dependencies, ownership and business rules.
-Version label: G4 v1.0 — Documentation Corrigendum C1 (owner decision, 2026-12-05). The version number remains v1.0.
-Not decided by this corrigendum: AR-05 and AR-06. ED-01 / Q-06 were closed separately by owner decision on 2026-12-05, on the verified Spring Modulith 1.4.14 semantics stated in Section 12.1 (recorded in docs/decisions/engineering-decisions.md).
+Version label: G4 v1.0 — Documentation Corrigenda C1 and C2 (owner decisions, 2026-12-05). The version number remains v1.0.
+Not decided by these corrigenda: AR-06. ED-01 / Q-06 were closed separately by owner decision on 2026-12-05, on the verified Spring Modulith 1.4.14 semantics stated in Section 12.1 (recorded in docs/decisions/engineering-decisions.md).
