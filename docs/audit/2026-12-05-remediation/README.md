@@ -1,6 +1,6 @@
-# Remediation Phase 1 — 2026-12-05
+# Remediation — 2026-12-05 (Phases 1 and 2)
 
-Follow-up to the audit in `docs/audit/2026-12-05/`. Only D-01/D-02 were authorized for implementation. Everything
+Follow-up to the audit in `docs/audit/2026-12-05/`. Phase 1 authorized D-01/D-02; Phase 2 authorized R-01 (scope [b]) and N-01 (C-09 option S-A). Everything
 else here is a baseline record, a plan, a proposal or an open decision.
 
 | # | Report |
@@ -14,5 +14,6 @@ else here is a baseline record, a plan, a proposal or an open decision.
 | 07 | [Test and verification results](07-test-and-verification-results.md) |
 | 08 | [Owner decisions required](08-owner-decisions-required.md) |
 | 09 | [Final remediation summary](09-final-remediation-summary.md) |
+| 10 | [Phase 2: R-01 row locking and N-01 creator-only access, implemented](10-phase2-r01-n01-remediation.md) |
 
-`evidence/live-probe.py` is the script used for the live probes in reports 01, 03 and 07. It is not part of the build.
+`evidence/live-probe.py` is the script used for the live probes in reports 01, 03, 07 and 10. It is not part of the build.

@@ -98,8 +98,10 @@ elif PHASE == "tps":
                         ("B GET /api/tps/documents/{id}", f"/api/tps/documents/{doc}"),
                         ("B GET /api/tps/documents/{id}/content", f"/api/tps/documents/{doc}/content"),
                         ("B GET project tps content", f"/api/project/projects/{pid}/tps/{doc}/content"),
-                        ("B GET project list", "/api/project/projects")]:
-        s, b = call("GET", path, "consultant2")
+                        ("B GET project list", "/api/project/projects"),
+                        ("A GET /api/tps/documents/{id}", f"/api/tps/documents/{doc}"),
+                        ("A GET project tps content", f"/api/project/projects/{pid}/tps/{doc}/content")]:
+        s, b = call("GET", path, "consultant" if label.startswith("A ") else "consultant2")
         show(label, s, b if not b.startswith(b"%PDF") else b"<PDF bytes>")
 
 elif PHASE == "race":
@@ -123,13 +125,22 @@ elif PHASE == "race":
     t = threading.Thread(target=save)
     t.start()
     time.sleep(2)  # the save has read state PREPARED and is now blocked on the table lock
-    for step in ("validate", "approve", "protect"):
-        s, b = call("POST", f"/api/project/projects/{pid}/actual-bom/{step}", "consultant")
-        show(step + " (while save in flight)", s, b[:120])
+
+    def lifecycle():
+        result["steps"] = [(step, *call("POST", f"/api/project/projects/{pid}/actual-bom/{step}", "consultant"))
+                           for step in ("validate", "approve", "protect")]
+
+    lt = threading.Thread(target=lifecycle)
+    lt.start()
+    lt.join(5)  # unfixed code: completes; fixed code: validate waits for the in-flight save
+    print("lifecycle finished while the save was blocked:", not lt.is_alive())
     locker.stdin.write("COMMIT;\n")
     locker.stdin.close()
     t.join()
-    show("save (released after protect)", *result["save"])
+    lt.join()
+    for step, s, b in result["steps"]:
+        show(step, s, b[:120])
+    show("save", *result["save"])
     after = ok("GET", f"/api/project/projects/{pid}", "consultant")
     print("final state:", after["actualBomState"], "protection:", after.get("protectionReference"))
     print("lines after:", [(l["lineNo"], l["skuId"], str(l["quantity"])) for l in after["actualBom"]])

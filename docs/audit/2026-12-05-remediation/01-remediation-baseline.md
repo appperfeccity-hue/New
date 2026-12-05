@@ -8,6 +8,7 @@
 | **Baseline commit** | `e3332b9` on `ccr-37d4b53a-m4czd4`, equal to `origin/ccr-37d4b53a-m4czd4`, clean working tree |
 | **Authorization received** | "Authorize D-01/D-02 input validation fix with regression tests". **Nothing else is authorized for implementation.** |
 | **Push** | **Not pushed.** Local commits only, as instructed ("Do not push changes without explicit authorization") |
+| **Updated** | 2026-12-05, Phase 2: rows R-01 and N-01 of the tracking table (report 10) |
 
 ## 1. How the baseline was established
 
@@ -84,8 +85,8 @@ Status values:
 |---|---|---|---|---|---|---|---|
 | D-01 | High (P1) | `Enum.valueOf` on unvalidated request text in `ReferenceBomValidation.request`, `ActualBomValidation.request` | Reject unknown classification with 422 module problem before conversion | **Granted** | **IMPLEMENTED (local)**, commit `ed86972` | New integration tests fail on baseline (500), pass with fix; `mvn verify` 147/147; live re-probe 422 | **Corrected** (not pushed) |
 | D-02 | Medium (P1) | `toInputs` dereferences each line without null check | Reject null line elements with 422 | **Granted** | **IMPLEMENTED (local)**, `ed86972` | As D-01 | **Corrected** (not pushed) |
-| R-01 | **High (P0)**, now confirmed | No row lock or version check between the state check (`preparing`) and the line replacement; `protect` does not serialize with in-flight saves | Serialize lifecycle transitions and BOM writes per project (proposal in report 05 §3) | Implementation authorization; **no new business decision** needed (it enforces existing A-08/Q-17 immutability) | **PLAN ONLY** | Live reproduction §2.3; no automated test yet | Open |
-| N-01 / R-03 | High (P0) | Role-only authorization; no owner/team relation used on project or TPS reads; sequential ids | Data-level authorization per record | **Business decision C-09 / TR-30** (who may see whose project) | **BLOCKED** | Live reproduction §2.2 | Open |
+| R-01 | **High (P0)**, confirmed | No row lock or version check between the state check (`preparing`) and the line replacement; `protect` does not serialize with in-flight saves | Serialize lifecycle transitions and edits per project (CC-1) | **Granted 2026-12-05: scope [b] with concurrency test** | **IMPLEMENTED (local)**, `ef3ff0b` (Phase 2, report 10) | `ProjectConcurrencyIntegrationTest` 2 tests: fail on old code, pass with fix; clean `mvn verify` 151/151; live re-probe | **Corrected in project module** (not pushed). Design publish race still open |
+| N-01 / R-03 | High (P0) | Role-only authorization; no owner relation used on project or TPS reads; sequential ids | Data-level authorization per record | **Decided 2026-12-05: C-09 option S-A (creator only)** | **IMPLEMENTED (local)**, `b56cf6f` (Phase 2, report 10) | `ProjectAccessIntegrationTest`: fails on old code, passes with fix; live re-probe | **N-01 corrected** (not pushed); R-03 id predictability remains (A-21) |
 | D-09 | High (P0 for production) | HTTP Basic, configuration users, no lockout, no user management (A-22) | Production authentication mechanism | **Owner architecture decision** (report 02 §4) | **PLAN ONLY** | Audit P-5 (no lockout) | Open |
 | DB-5 | Low | `application.yml` defaults the DB password to `wallcraft` | Fail fast outside dev | Implementation authorization | **PLAN ONLY** | Inspection | Open |
 | D-06 / D-07 | Medium | Only one class logs (`BootstrapUsers`); no correlation id | Operational logging of transitions and errors | Implementation authorization; the audit-trail content waits on Q-07 | **PLAN ONLY** | Inspection | Open |

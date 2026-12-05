@@ -10,6 +10,11 @@
 
 This summary does **not** declare the implementation compliant or production-ready.
 
+> **Phase 2 addendum (2026-12-05).** R-01 (scope [b]) and N-01 (C-09 option S-A) were authorized and corrected
+> locally in `ef3ff0b` and `b56cf6f`; see [report 10](10-phase2-r01-n01-remediation.md). Clean `mvn verify`: 151
+> tests, 0 failures. Still not pushed. The tables below describe the Phase 1 position. R-01 and N-01 are no longer
+> open, except for the design-module publish race and R-03 id predictability.
+
 ## 1. What changed
 
 | Finding | Correction | Evidence | Result |

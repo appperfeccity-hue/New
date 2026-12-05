@@ -97,12 +97,20 @@
 
 | ID | Question | Affected | Options | Recommendation (not approved) | Status |
 |---|---|---|---|---|---|
-| C-09 / TR-30 | Who may read, change and download a project and its TPS? | project, tps (endpoints), security | S-A creator only; S-B team; S-C assignment; S-D status quo accepted (report 02 §1.1) | S-A, keeping the option to move to S-C | **OPEN** |
+| C-09 / TR-30 | Who may read, change and download a project and its TPS? | project, tps (endpoints), security | S-A / S-B / S-C / S-D (report 02 §1.1) | — | **DECIDED 2026-12-05: S-A (creator only).** Implemented in `b56cf6f`. Consequences S-A-1..S-A-5 in report 10 §4 (reassignment, Admin access) remain open |
 | AUTH | Production authentication mechanism, IdP, lockout and user administration | security, frontend | AUTH-1/2/3 (report 02 §4) | AUTH-3 (OIDC, BFF) | **OPEN** |
-| R-01 authorization | Authorize CC-1 (row locks) and the concurrency test? This is not a business decision | project (and design, same pattern) | CC-1 / CC-2 / CC-3 (report 05 §3) | CC-1 + test; CC-3 optional | **Awaiting authorization** |
+| R-01 authorization | Authorize CC-1 (row locks) and the concurrency test? Not a business decision | project (and design, same pattern) | CC-1 / CC-2 / CC-3 (report 05 §3) | — | **GRANTED 2026-12-05: scope [b] with concurrency test.** Implemented in `ef3ff0b`. CC-3 and the design-module race not authorized |
 | R-01-LU | Must two editors of one PREPARED Actual BOM get a stale-write rejection (needs an If-Match/version API contract)? | project, frontend, G2 contract | Last-writer-wins (status quo) / version check | Decide with G2 contract work | **OPEN** |
 | D-08 | Approve the V7 index migration as drafted? | design, project, product schemas | Approve / amend / defer | Approve as drafted | **Submitted for review** |
 | O-1 | Should a missing `lines` field be rejected rather than treated as an empty BOM? | design, project API | Reject (422) / keep | Reject; decide with the G2 API contract | **OPEN** |
+
+Further open items raised in Phase 2 (report 10 §4):
+
+| ID | Question | Status |
+|---|---|---|
+| ADMIN-READ | May Admin read all projects (support and oversight)? Not chosen in the Phase 2 authorization; Admin has no project access, as before | **OPEN** |
+| S-A-REASSIGN | How is a project handled when its creator leaves (S-C reassignment)? | **OPEN** |
+| R-01-DESIGN | Authorize the same row-lock treatment for design edits vs. publication (unverified race)? | **OPEN** |
 
 ## Part C — Developer assumptions A-01..A-27 (all REQUIRES APPROVAL unless already closed)
 

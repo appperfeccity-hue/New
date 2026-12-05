@@ -624,3 +624,20 @@ changes the two-BOM model, derives BOM quantities from geometry, or closes an op
 | C-06 | Missing test categories added | L3 §14.2, §14.4 | See `docs/compliance/test-evidence-v1.1.md` | 32 new or extended test cases | Done (gaps listed in the audit) |
 | C-07 | Repository layout aligned with G4 §3 | L3 §5.3 | Frontend `src/app`, `src/modules/{product,design,project}/…`, `src/shared/{api,components,types}`; `architecture/` test package; `application-test.yml`; `infrastructure/internal/{database,events}`; `product/internal/attributes`; `docs/{api,contracts,data-model,business-workflows}` | Frontend build and type check; `ArchitectureTest`; full suite | Done, except `internal/web` controller packages, which need architecture confirmation |
 | C-08 | Docker image and compose stack verified | — | No change to `docker/Dockerfile` | Built and run in the sandbox (see `docs/compliance/compliance-audit-v1.1.md` §4.5) | Done with limits: MinIO not verified |
+
+---
+
+## Remediation Phase 2 owner decisions (2026-12-05)
+
+Owner instruction: "Authorize R-01 scope [b] with concurrency test; C-09 option S-A".
+
+| ID | Decision | Implemented | Not decided by this instruction |
+|---|---|---|---|
+| R-01 | **AUTHORIZED.** Project-row locking (CC-1) for every lifecycle transition and every edit during preparation (scope [b]), with a concurrency regression test | `ef3ff0b` | CC-3 DB trigger; optimistic version / If-Match (R-01-LU); the same treatment for design edits vs. publication (R-01-DESIGN) |
+| C-09 / TR-30 | **APPROVED: option S-A.** A project and its TPS documents are accessible only to the Consultant who created it (`created_by`). Others receive 404 | `b56cf6f` (N-01) | Admin read access (ADMIN-READ); reassignment when a creator leaves (S-A-REASSIGN, option S-C) |
+
+Records and evidence: `docs/audit/2026-12-05-remediation/10-phase2-r01-n01-remediation.md`.
+
+This register records **only** these two decisions. A-08 (protected = immutable; TPS regeneration) is **not**
+recorded as approved: R-01 enforces the existing behaviour without deciding A-08. All other items in report 08
+remain OPEN.
