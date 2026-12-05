@@ -292,7 +292,7 @@ public class ProjectService {
 
     /** VALIDATE. */
     public ProjectConfiguration validate(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.PREPARED, "validate");
         requireValid(p, "ACTUAL_BOM_INVALID", "Validation failed");
         p.markValidated();
@@ -301,7 +301,7 @@ public class ProjectService {
 
     /** APPROVE — re-validated at approval (BR-102). */
     public ProjectConfiguration approve(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.VALIDATED, "approve");
         requireValid(p, "ACTUAL_BOM_INVALID", "Approval refused: the Actual BOM is not valid");
         p.approve(currentUser());
@@ -310,14 +310,14 @@ public class ProjectService {
 
     /** PROTECT — the protection decision belongs to Project Truth (BR-56). */
     public ProjectConfiguration protect(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.APPROVED, "protect");
         p.protect(currentUser());
         return p;
     }
 
     public ProjectConfiguration reopen(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         if (p.getActualBomState() == ActualBomState.PROTECTED) {
             // Post-protection revision is not defined (Q-17); a protected Actual BOM stays immutable.
             throw ProjectProblem.conflict("ACTUAL_BOM_PROTECTED", "A protected Actual BOM cannot be reopened (Q-17)");
@@ -452,8 +452,18 @@ public class ProjectService {
         return projects.findById(id).orElseThrow(() -> ProjectProblem.notFound("Project " + id));
     }
 
+    /**
+     * Loads the project with its row lock held to the end of the transaction (R-01). Used by every lifecycle
+     * transition and, through {@link #preparing}, by every edit, so that the state check and the write it guards are atomic with
+     * respect to other transitions on the same project: a save that saw PREPARED completes before a concurrent
+     * validate/approve/protect reads the project, and a save that arrives after protection sees PROTECTED.
+     */
+    private ProjectConfiguration getForUpdate(String id) {
+        return projects.findByIdForUpdate(id).orElseThrow(() -> ProjectProblem.notFound("Project " + id));
+    }
+
     private ProjectConfiguration preparing(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         if (!p.getActualBomState().editable()) {
             throw ProjectProblem.conflict("PROJECT_LOCKED", "The project is " + p.getActualBomState()
                     + "; " + (p.getActualBomState() == ActualBomState.PROTECTED
