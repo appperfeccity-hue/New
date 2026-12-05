@@ -107,7 +107,7 @@ public class DesignService {
     }
 
     public void delete(String designId) {
-        DesignTemplate design = get(designId);
+        DesignTemplate design = getForUpdate(designId);
         if (design.getPublicationCount() > 0) {
             // Projects may trace to a publication of this design (sourcePublicationReference must stay resolvable).
             throw DesignProblem.conflict("DESIGN_WAS_PUBLISHED",
@@ -447,7 +447,9 @@ public class DesignService {
     // ------------------------------------------------------------------ publication
 
     public DesignTemplate publish(String designId) {
-        DesignTemplate design = get(designId);
+        // DP-1: the lock is taken before the state check and held through validation and the publication write, so
+        // the validated state is the published state, and an edit that was waiting sees PUBLISHED and is refused.
+        DesignTemplate design = getForUpdate(designId);
         if (design.getStatus() == DesignStatus.PUBLISHED) {
             throw DesignProblem.conflict("ALREADY_PUBLISHED", "The design is already published");
         }
@@ -460,7 +462,7 @@ public class DesignService {
     }
 
     public DesignTemplate unpublish(String designId) {
-        DesignTemplate design = get(designId);
+        DesignTemplate design = getForUpdate(designId);
         if (design.getStatus() != DesignStatus.PUBLISHED) {
             throw DesignProblem.conflict("NOT_PUBLISHED", "The design is not published");
         }
@@ -513,8 +515,18 @@ public class DesignService {
         return designs.findById(designId).orElseThrow(() -> DesignProblem.notFound("Design " + designId));
     }
 
+    /** Loads the design with its row lock held to the end of the transaction (DP-1). */
+    private DesignTemplate getForUpdate(String designId) {
+        return designs.findByIdForUpdate(designId).orElseThrow(() -> DesignProblem.notFound("Design " + designId));
+    }
+
+    /**
+     * Loads the design under its row lock and checks that it may be edited. Every design mutation starts here, so
+     * an edit and a publication on the same design cannot interleave: an edit that holds the lock completes before
+     * publication validates, and an edit that waited for a publication sees PUBLISHED and is refused (DP-1).
+     */
     private DesignTemplate editable(String designId) {
-        DesignTemplate design = get(designId);
+        DesignTemplate design = getForUpdate(designId);
         if (!design.editable()) {
             // Published Design Truth is never modified in place (§19.3 #6); the Designer unpublishes to edit.
             throw DesignProblem.conflict("DESIGN_PUBLISHED", "A published design cannot be modified; unpublish it first");

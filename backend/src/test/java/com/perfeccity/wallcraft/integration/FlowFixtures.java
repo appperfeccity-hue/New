@@ -57,6 +57,13 @@ final class FlowFixtures {
 
     /** A published three-Zone design with one Primary per Zone and a valid Reference BOM. */
     Published publishedDesign() throws Exception {
+        Published design = publishableDraft();
+        ok(post("/api/design/designs/" + design.designId() + "/publish"), "designer", null);
+        return design;
+    }
+
+    /** The same design as {@link #publishedDesign()}, complete and valid but still a draft. */
+    Published publishableDraft() throws Exception {
         JsonNode design = ok(post("/api/design/designs"), "designer", Map.of("name", "Fixture wall", "wallType", "STRAIGHT"));
         String designId = design.get("designId").asText();
         long layoutId = design.get("layouts").get(0).get("layoutId").asLong();
@@ -86,7 +93,6 @@ final class FlowFixtures {
                 line(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null, false),
                 line(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1, false),
                 line(3, layoutId, null, ADHESIVE, null, 6, "TUBE", null, false))));
-        ok(post("/api/design/designs/" + designId + "/publish"), "designer", null);
         return new Published(designId, layoutId, z1);
     }
 
