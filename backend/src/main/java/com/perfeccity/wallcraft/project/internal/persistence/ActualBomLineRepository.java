@@ -11,7 +11,9 @@ public interface ActualBomLineRepository extends JpaRepository<ActualBomLine, Lo
 
     List<ActualBomLine> findByConfigurationDesignIdOrderByLineNo(String configurationDesignId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    // Flush before the delete, but do not clear the persistence context afterwards: clearing detached the design,
+    // layout or project loaded earlier in the same request, so its later changes were silently lost (RC-4).
+    @Modifying(flushAutomatically = true)
     @Query("delete from ActualBomLine l where l.configurationDesignId = :id")
     void deleteAllForProject(String id);
 }
