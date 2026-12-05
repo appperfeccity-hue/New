@@ -74,4 +74,4 @@ This copy includes Documentation Corrigendum C1, whose corrections the owner app
 - AR-03: explicit `allowedDependencies` declarations for all seven modules (§12.1).
 - AR-04: business information flow and software dependency graph shown separately (§11.2, §21 caption).
 
-No module, dependency, ownership or business rule changed. The document's version label is still pending an owner decision, so its corrigendum note and change record still read "draft".
+No module, dependency, ownership or business rule changed. Version label: **G4 v1.0 — Documentation Corrigendum C1** (owner decision, 2026-12-05).

@@ -22,7 +22,7 @@ Document Status: Approved Governing Software Architecture Baseline
 
 Approval: Approved by the Perfeccity owner on 2026-12-02 (Owner Approval Decisions, OD-1.4). Re-issued with an approved status header only; the technical content is unchanged from the supplied v1.0.
 
-Documentation Corrigendum C1 (draft): owner-approved documentation corrections AR-03 (Section 12.1) and AR-04 (Section 11.2 and Section 21 caption), approved 2026-12-05. No module, dependency, ownership or business rule is added, removed or changed. See the change record at the end of this document.
+G4 v1.0 — Documentation Corrigendum C1: owner-approved documentation corrections AR-03 (Section 12.1) and AR-04 (Section 11.2 and Section 21 caption), approved 2026-12-05. No module, dependency, ownership or business rule is added, removed or changed. See the change record at the end of this document.
 
 ---
 
@@ -1818,11 +1818,12 @@ This document defines the target software architecture. It becomes the implement
 
 ---
 
-CHANGE RECORD — DOCUMENTATION CORRIGENDUM C1 (DRAFT)
+CHANGE RECORD — G4 v1.0 — DOCUMENTATION CORRIGENDUM C1
 
 Corrigendum| Section| Change| Basis
 AR-03| 12.1| Illustrative declarations replaced by explicit "allowedDependencies" declarations for all seven modules; verified Spring Modulith 1.4.14 semantics stated; "@NamedInterface" requirement stated for every api package| Owner approval 2026-12-05; L3 v1.4 §9.3; Phase 5 verification (annotation default inspected in spring-modulith-api 1.4.14; undeclared dependencies rejected by module verification)
 AR-04| 11.2, 21| Diagram split into 11.2a Business Information Flow and 11.2b Software Dependency Graph; caption added to Section 21 identifying it as a business model view| Owner approval 2026-12-05; L3 v1.4 §9 (Q-04, Q-05)
 
 Unchanged: the approval of G4 v1.0 under OD-1.4; Sections 1 to 10, 11.1, 11.3, 12.2 onward; all module boundaries, dependencies, ownership and business rules.
-Not decided by this corrigendum: closure of ED-01 / Q-06; version numbering of the corrected document; AR-05 and AR-06.
+Version label: G4 v1.0 — Documentation Corrigendum C1 (owner decision, 2026-12-05). The version number remains v1.0.
+Not decided by this corrigendum: closure of ED-01 / Q-06; AR-05 and AR-06.
