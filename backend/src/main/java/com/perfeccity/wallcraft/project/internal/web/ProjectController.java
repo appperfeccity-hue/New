@@ -70,13 +70,6 @@ class ProjectController {
         return query.detail(id);
     }
 
-    @PutMapping("/projects/{id}/placements/{placementId}")
-    ProjectViews.ProjectDetail placement(@PathVariable String id, @PathVariable long placementId,
-                                         @RequestBody ProjectCommands.ConfigurePlacement c) {
-        service.configurePlacement(id, placementId, c);
-        return query.detail(id);
-    }
-
     @PostMapping("/projects/{id}/adaptations")
     ProjectViews.ProjectDetail addAdaptation(@PathVariable String id, @RequestBody ProjectCommands.AddAdaptation c) {
         service.addAdaptation(id, c);

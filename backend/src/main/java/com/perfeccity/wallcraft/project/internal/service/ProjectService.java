@@ -10,7 +10,6 @@ import com.perfeccity.wallcraft.project.internal.actualbom.ActualBomValidation;
 import com.perfeccity.wallcraft.project.internal.adaptations.SiteAdaptation;
 import com.perfeccity.wallcraft.project.internal.configuration.ProjectConfiguration;
 import com.perfeccity.wallcraft.project.internal.dimensions.ProjectLayout;
-import com.perfeccity.wallcraft.project.internal.finishes.VariantSelectionPolicy;
 import com.perfeccity.wallcraft.project.internal.lifecycle.ActualBomState;
 import com.perfeccity.wallcraft.project.internal.persistence.ActualBomLineRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectConfigurationRepository;
@@ -136,35 +135,6 @@ public class ProjectService {
         return layout;
     }
 
-    public ProjectPlacement configurePlacement(String id, long placementId, ProjectCommands.ConfigurePlacement c) {
-        ProjectConfiguration p = preparing(id);
-        ProjectPlacement placement = placements.findById(placementId)
-                .filter(pl -> pl.getConfigurationDesignId().equals(id))
-                .orElseThrow(() -> ProjectProblem.notFound("Placement " + placementId));
-        Map<String, ProductSpecification> specs = products.getProducts(
-                Stream.of(placement.getDesignSkuId(), c.skuId()).filter(Objects::nonNull).toList());
-        List<String> v = new ArrayList<>(VariantSelectionPolicy.check(specs.get(placement.getDesignSkuId()),
-                specs.get(c.skuId()), placement.getClassification()));
-        // BR-30 / BR-52: the position stays inside the source Zone; topology is never changed by the Consultant.
-        ProjectZone zone = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
-                .filter(z -> z.getSourceZoneId().equals(placement.getSourceZoneId())).findFirst().orElse(null);
-        if (zone == null || !ActualPlacementRules.insideZone(zone.getPolygon(), c.xMm(), c.yMm())) {
-            v.add("Placement position must lie inside its source Zone"
-                    + (zone == null ? "" : " " + zone.getLabel()) + " (BR-30, BR-52)");
-        }
-        if (v.isEmpty()) {
-            // Validation level C (OD-Q33): published structural rules are preserved.
-            List<ActualPlacementRules.Fact> facts = placementFacts(id, placement.getId(), c.skuId());
-            v.addAll(ActualPlacementRules.check(facts, zoneKeys(id)));
-        }
-        if (!v.isEmpty()) {
-            throw ProjectProblem.rejected("PLACEMENT_INVALID", "The actual placement is not permitted", v);
-        }
-        placement.configure(c.skuId(), c.xMm(), c.yMm(), c.notes());
-        p.touch();
-        return placement;
-    }
-
     private Set<String> zoneKeys(String id) {
         Map<Long, String> layoutLabel = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
                 .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
@@ -173,7 +143,7 @@ public class ProjectService {
                 .collect(Collectors.toSet());
     }
 
-    private List<ActualPlacementRules.Fact> placementFacts(String id, Long overrideId, String overrideSku) {
+    private List<ActualPlacementRules.Fact> placementFacts(String id) {
         Map<Long, String> layoutLabel = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
                 .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
         Map<Long, String> zoneLabel = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
@@ -181,7 +151,7 @@ public class ProjectService {
         return placements.findByConfigurationDesignIdOrderById(id).stream()
                 .map(pl -> new ActualPlacementRules.Fact(layoutLabel.get(pl.getSourceLayoutId()),
                         zoneLabel.get(pl.getSourceZoneId()),
-                        pl.getId().equals(overrideId) ? overrideSku : pl.getSkuId(), pl.getClassification()))
+                        pl.getSkuId(), pl.getClassification()))
                 .toList();
     }
 
@@ -386,7 +356,7 @@ public class ProjectService {
             v.add("The Actual BOM is empty");
         }
         v.addAll(ActualBomValidation.describe(previewActualBom(p.getConfigurationDesignId(), commands)));
-        v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId(), null, null),
+        v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId()),
                 zoneKeys(p.getConfigurationDesignId())));
         Map<String, ProductSpecification> specs = products.getProducts(placements
                 .findByConfigurationDesignIdOrderById(p.getConfigurationDesignId()).stream()

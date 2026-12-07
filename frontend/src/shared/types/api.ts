@@ -240,8 +240,8 @@ export interface ProjectPlacement {
   designSkuId: string;
   skuId: string;
   classification: BomClassification;
-  xMm: number;
-  yMm: number;
+  xMm: number | null;
+  yMm: number | null;
   notes: string | null;
 }
 

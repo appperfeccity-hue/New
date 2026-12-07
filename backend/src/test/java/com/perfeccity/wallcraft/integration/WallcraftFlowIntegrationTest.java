@@ -343,7 +343,8 @@ class WallcraftFlowIntegrationTest {
         // TPS cannot be generated before protection (AC-04).
         call(post("/api/project/projects/" + projectId + "/tps"), "consultant", null).andExpect(status().isConflict());
 
-        // Variant swap within the same profile is allowed; a different profile is not.
+        // WP-1 (OWN-1): placements are Designer-authored and read-only in a project. The former Consultant placement
+        // edit endpoint is unavailable for every body, and the placement is unchanged.
         JsonNode placement = null;
         for (JsonNode z : project.get("layouts").get(0).get("zones")) {
             for (JsonNode pl : z.get("placements")) {
@@ -366,20 +367,35 @@ class WallcraftFlowIntegrationTest {
         }
         assertThat(zone1).isNotNull();
         assertThat(placement.get("designSkuId").asText()).isIn(PRIMARY, PRIMARY_ALT);
-        call(put("/api/project/projects/" + projectId + "/placements/" + placementId), "consultant",
+        String placementBefore = placement.toString();
+        String rowBefore = placementRow(placementId);
+        // Re-targeted (WP-1 §7.G): a different-profile SKU, a move out of the source Zone (containment stays covered
+        // by ActualPlacementRulesTest), a negative X, and the former permitted variant swap within the source Zone.
+        List<Map<String, Object>> edits = List.of(
                 Map.of("skuId", OTHER_PROFILE, "xMm", zone1.get("centroidX").decimalValue(),
-                        "yMm", zone1.get("centroidY").decimalValue())).andExpect(status().isUnprocessableEntity());
-        // C-02 (BR-30, BR-52): the Consultant cannot move a placement out of its source Zone.
-        String outside = call(put("/api/project/projects/" + projectId + "/placements/" + placementId), "consultant",
+                        "yMm", zone1.get("centroidY").decimalValue()),
                 Map.of("skuId", PRIMARY_ALT, "xMm", zone3.get("centroidX").decimalValue(),
-                        "yMm", zone3.get("centroidY").decimalValue()))
-                .andExpect(status().isUnprocessableEntity()).andReturn().getResponse().getContentAsString();
-        assertThat(outside).contains("source Zone");
-        call(put("/api/project/projects/" + projectId + "/placements/" + placementId), "consultant",
-                Map.of("skuId", PRIMARY_ALT, "xMm", -10, "yMm", 100)).andExpect(status().isUnprocessableEntity());
-        ok(put("/api/project/projects/" + projectId + "/placements/" + placementId), "consultant",
+                        "yMm", zone3.get("centroidY").decimalValue()),
+                Map.of("skuId", PRIMARY_ALT, "xMm", -10, "yMm", 100),
                 Map.of("skuId", PRIMARY_ALT, "xMm", zone1.get("centroidX").decimalValue(),
                         "yMm", zone1.get("centroidY").decimalValue()));
+        for (Map<String, Object> edit : edits) {
+            call(put("/api/project/projects/" + projectId + "/placements/" + placementId), "consultant", edit)
+                    .andExpect(r -> assertThat(r.getResponse().getStatus()).as(edit.toString()).isIn(404, 405));
+        }
+        assertThat(placementRow(placementId)).isEqualTo(rowBefore);
+        JsonNode placementAfter = null;
+        for (JsonNode z : ok(get("/api/project/projects/" + projectId), "consultant", null)
+                .get("layouts").get(0).get("zones")) {
+            for (JsonNode pl : z.get("placements")) {
+                if (pl.get("placementId").asLong() == placementId) {
+                    placementAfter = pl;
+                }
+            }
+        }
+        assertThat(placementAfter).isNotNull();
+        assertThat(placementAfter.toString()).isEqualTo(placementBefore);
+        assertThat(placementAfter.get("skuId").asText()).isEqualTo(placement.get("designSkuId").asText());
 
         ok(put("/api/project/projects/" + projectId + "/layouts/" + layoutId + "/dimensions"), "consultant",
                 Map.of("actualWidthMm", 3980, "actualHeightMm", 2790));
@@ -500,6 +516,12 @@ class WallcraftFlowIntegrationTest {
         mixedNull.add(valid);
         mixedNull.add(null);
         return List.of(List.of(unknownClassification), List.of(lowerCaseClassification), onlyNull, mixedNull);
+    }
+
+    /** The stored project placement row, all columns, as text. */
+    private String placementRow(long placementId) {
+        return jdbc.queryForMap("SELECT * FROM project.project_placement WHERE project_placement_id = ?", placementId)
+                .toString();
     }
 
     private static String pdfText(byte[] pdf) throws Exception {

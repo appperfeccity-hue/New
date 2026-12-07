@@ -52,8 +52,6 @@ class ProjectAccessIntegrationTest {
         JsonNode detail = fx.ok(post(base + "/adaptations"), OWNER,
                 Map.of("sourceLayoutId", design.layoutId(), "category", "OTHER", "description", "owner note"));
         long adaptationId = detail.get("adaptations").get(0).get("id").asLong();
-        JsonNode placement = detail.get("layouts").get(0).get("zones").get(0).get("placements").get(0);
-        long placementId = placement.get("placementId").asLong();
         List<Map<String, Object>> lines = List.of(
                 line(1, design.layoutId(), design.firstZoneId(), PRIMARY, "PRIMARY", 5, "PCS", null, true));
 
@@ -68,9 +66,6 @@ class ProjectAccessIntegrationTest {
         add(prepared, bodies, "update", put(base), Map.of("name", "taken over"));
         add(prepared, bodies, "dimensions", put(base + "/layouts/" + design.layoutId() + "/dimensions"),
                 Map.of("actualWidthMm", 1000, "actualHeightMm", 1000));
-        add(prepared, bodies, "placement", put(base + "/placements/" + placementId),
-                Map.of("skuId", placement.get("skuId").asText(), "xMm", placement.get("xMm").decimalValue(),
-                        "yMm", placement.get("yMm").decimalValue()));
         add(prepared, bodies, "add adaptation", post(base + "/adaptations"),
                 Map.of("category", "OTHER", "description", "intruder"));
         add(prepared, bodies, "remove adaptation", delete(base + "/adaptations/" + adaptationId), null);

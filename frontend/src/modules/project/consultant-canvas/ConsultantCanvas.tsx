@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../../shared/api/client';
 import type {
-  ActualBomState, BomCalculationResult, ProductSpecification, ProjectDetail, ProjectLayout, SkuView, VarianceReport,
+  ActualBomState, BomCalculationResult, ProjectDetail, ProjectLayout, SkuView, VarianceReport,
 } from '../../../shared/types/api';
 import { BomEditor, type BomRow } from '../../../shared/components/BomEditor';
 import { Wall3D } from '../../../shared/components/Wall3DLazy';
@@ -177,21 +177,15 @@ function ProjectLayoutPanel({ base, layout, editable, colours, act }: PanelProps
   const placements = layout.zones.flatMap((z) => z.placements);
   const [selectedId, setSelectedId] = useState<number | null>(placements[0]?.placementId ?? null);
   const selected = placements.find((pl) => pl.placementId === selectedId) ?? null;
-  const [variants, setVariants] = useState<ProductSpecification[]>([]);
-  const [edit, setEdit] = useState({ skuId: '', xMm: 0, yMm: 0, notes: '' });
-
-  useEffect(() => {
-    if (!selected) return;
-    setEdit({ skuId: selected.skuId, xMm: Number(selected.xMm), yMm: Number(selected.yMm), notes: selected.notes ?? '' });
-    api.get<ProductSpecification[]>(`/api/product/skus/${selected.designSkuId}/variants`).then(setVariants).catch(() => setVariants([]));
-  }, [selected?.placementId, selected?.skuId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fill = (zoneId: number) => {
     const pr = layout.zones.find((z) => z.sourceZoneId === zoneId)?.placements.find((x) => x.classification === 'PRIMARY');
     return pr ? colours.get(pr.skuId) ?? null : null;
   };
-  const markers = placements.map((pl) => ({ id: pl.placementId, zoneId: pl.sourceZoneId, label: pl.skuId,
-    x: Number(pl.xMm), y: Number(pl.yMm), colour: colours.get(pl.skuId) }));
+  // Unpositioned placements (null coordinates) are not drawn: no implicit (0, 0) position.
+  const markers = placements.flatMap((pl) => pl.xMm == null || pl.yMm == null ? [] : [{ id: pl.placementId,
+    zoneId: pl.sourceZoneId, label: pl.skuId, x: Number(pl.xMm), y: Number(pl.yMm), colour: colours.get(pl.skuId) }]);
+  const position = (x: number | null, y: number | null) => (x == null || y == null ? 'Not positioned' : `${Number(x)}, ${Number(y)}`);
 
   return (
     <div className="grid-2 wide-right">
@@ -206,31 +200,28 @@ function ProjectLayoutPanel({ base, layout, editable, colours, act }: PanelProps
             {editable && <button className="btn" onClick={() => act(() => api.put(`${base}/layouts/${layout.sourceLayoutId}/dimensions`, dims), 'Dimensions saved')}>Save</button>}
           </div>
         </Card>
-        <Card title="Placement finishes">
+        <Card title="Placements (Designer-authored, read-only)">
           <table className="table compact">
-            <thead><tr><th>Zone</th><th>Design SKU</th><th>Actual SKU</th><th>Class</th></tr></thead>
+            <thead><tr><th>Zone</th><th>Design SKU</th><th>Actual SKU</th><th>Class</th><th>Position (mm)</th></tr></thead>
             <tbody>{layout.zones.flatMap((z) => z.placements.map((pl) => (
               <tr key={pl.placementId} className={`clickable ${pl.placementId === selectedId ? 'row-selected' : ''}`} onClick={() => setSelectedId(pl.placementId)}>
                 <td>{z.label}</td><td>{pl.designSkuId}</td>
                 <td><span className="swatch" style={{ background: colours.get(pl.skuId) ?? 'transparent' }} /> {pl.skuId}{pl.skuId !== pl.designSkuId && ' ✱'}</td>
                 <td>{pl.classification}</td>
+                <td>{position(pl.xMm, pl.yMm)}</td>
               </tr>
             )))}</tbody>
           </table>
-          {selected && editable && (
-            <div className="form-row">
-              <Field label="Variant (same profile)">
-                <select value={edit.skuId} onChange={(e) => setEdit({ ...edit, skuId: e.target.value })}>
-                  {[selected.designSkuId, ...variants.map((v) => v.skuId)].filter((v, i, a) => a.indexOf(v) === i)
-                    .map((v) => <option key={v} value={v}>{v}{variants.find((x) => x.skuId === v)?.colourName ? ` — ${variants.find((x) => x.skuId === v)!.colourName}` : ''}</option>)}
-                </select>
-              </Field>
-              <Field label="X"><input type="number" className="w-sm" value={edit.xMm} onChange={(e) => setEdit({ ...edit, xMm: Number(e.target.value) })} /></Field>
-              <Field label="Y"><input type="number" className="w-sm" value={edit.yMm} onChange={(e) => setEdit({ ...edit, yMm: Number(e.target.value) })} /></Field>
-              <Field label="Notes"><input value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
-              <button className="btn btn-primary" onClick={() => act(() => api.put(`${base}/placements/${selected.placementId}`, { ...edit, notes: edit.notes || null }), 'Placement updated')}>Apply</button>
-            </div>
+          {selected && (
+            <table className="table compact">
+              <tbody>
+                <tr><th>SKU</th><td>{selected.skuId}</td></tr>
+                <tr><th>Position (mm)</th><td>{position(selected.xMm, selected.yMm)}</td></tr>
+                <tr><th>Notes</th><td>{selected.notes ?? '—'}</td></tr>
+              </tbody>
+            </table>
           )}
+          <p className="muted">Placements are authored by the Designer and cannot be changed in a project.</p>
         </Card>
       </div>
       <Card title="Wall" actions={

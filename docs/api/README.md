@@ -62,7 +62,6 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | GET/POST | `/projects` | List projects, or create one from a published design (`{designId, name, siteName, siteAddress, copyReferenceBom}`) |
 | GET/PUT | `/projects/{id}` | Detail (including `allowedActions`) or rename |
 | PUT | `/projects/{id}/layouts/{layoutId}/dimensions` | Set actual site dimensions |
-| PUT | `/projects/{id}/placements/{placementId}` | Swap the variant (same profile only), position and notes |
 | POST/DELETE | `/projects/{id}/adaptations[/{adaptationId}]` | Record or remove a site adaptation |
 | POST | `/projects/{id}/actual-bom/copy-reference` | Copy the Reference BOM into the Actual BOM |
 | POST | `/projects/{id}/actual-bom/preview` | Dry-run the BOM rules |
