@@ -9,7 +9,7 @@ import com.perfeccity.wallcraft.product.internal.persistence.ProductProfileRepos
 import com.perfeccity.wallcraft.product.internal.persistence.ProductVariantRepository;
 import com.perfeccity.wallcraft.product.internal.persistence.SkuRepository;
 import com.perfeccity.wallcraft.product.internal.sku.Sku;
-import com.perfeccity.wallcraft.product.internal.sku.SkuAttributes;
+import com.perfeccity.wallcraft.product.internal.attributes.SkuAttributes;
 import com.perfeccity.wallcraft.product.internal.sku.SkuIdentity;
 import com.perfeccity.wallcraft.product.internal.sku.SkuStatus;
 import com.perfeccity.wallcraft.product.internal.specifications.TechnicalSpecificationPolicy;

@@ -1,6 +1,7 @@
 package com.perfeccity.wallcraft.product.internal.sku;
 
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
+import com.perfeccity.wallcraft.product.internal.attributes.SkuAttributes;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;

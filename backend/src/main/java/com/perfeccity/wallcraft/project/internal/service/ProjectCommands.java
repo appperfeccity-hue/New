@@ -20,9 +20,6 @@ public final class ProjectCommands {
     public record ActualDimensions(BigDecimal actualWidthMm, BigDecimal actualHeightMm) {
     }
 
-    public record ConfigurePlacement(String skuId, BigDecimal xMm, BigDecimal yMm, String notes) {
-    }
-
     public record AddAdaptation(Long sourceLayoutId, SiteAdaptation.Category category, String description) {
     }
 

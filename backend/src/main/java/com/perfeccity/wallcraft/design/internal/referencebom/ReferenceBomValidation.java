@@ -4,7 +4,6 @@ import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationApi;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -20,12 +19,18 @@ import java.util.stream.Collectors;
 public class ReferenceBomValidation {
 
     private final BomCalculationApi bomCalculation;
-    private final BomCalculationRequest.PrimaryCountBasis basis;
 
-    public ReferenceBomValidation(BomCalculationApi bomCalculation,
-                                  @Value("${wallcraft.rules.layout-primary-count-basis:DISTINCT_SKU}") String basis) {
+    public ReferenceBomValidation(BomCalculationApi bomCalculation) {
         this.bomCalculation = bomCalculation;
-        this.basis = BomCalculationRequest.PrimaryCountBasis.valueOf(basis);
+    }
+
+    /** The classification names accepted on a BOM line, as defined by the BOM Calculation input contract. */
+    public static final java.util.List<String> KNOWN_CLASSIFICATIONS = java.util.Arrays.stream(
+            BomCalculationRequest.Classification.values()).map(Enum::name).toList();
+
+    /** True for a null classification (decided later by validation) or an exact, known classification name. */
+    public static boolean isKnownClassification(String classification) {
+        return classification == null || KNOWN_CLASSIFICATIONS.contains(classification);
     }
 
     public record LineInput(int lineNo, String layoutLabel, String zoneLabel, String skuId, String classification,
@@ -48,7 +53,7 @@ public class ReferenceBomValidation {
                     l.quantity(), l.unit(), l.layoutLabel(), l.zoneLabel(),
                     l.primaryAnchorLineNo() == null ? null : String.valueOf(l.primaryAnchorLineNo()));
         }).toList();
-        return new BomCalculationRequest("Reference BOM " + designId, out, basis);
+        return new BomCalculationRequest("Reference BOM " + designId, out);
     }
 
     public static List<String> describe(BomCalculationResult result) {

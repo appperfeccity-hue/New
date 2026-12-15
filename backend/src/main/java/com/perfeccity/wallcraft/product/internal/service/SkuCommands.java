@@ -1,6 +1,6 @@
 package com.perfeccity.wallcraft.product.internal.service;
 
-import com.perfeccity.wallcraft.product.internal.sku.SkuAttributes;
+import com.perfeccity.wallcraft.product.internal.attributes.SkuAttributes;
 
 /** Commands accepted by the SKU Master (Admin authority). */
 public final class SkuCommands {

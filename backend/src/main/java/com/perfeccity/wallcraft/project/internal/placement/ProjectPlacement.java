@@ -10,8 +10,10 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
 /**
- * Actual placement: the source placement as configured for this project, with the selected finish / variant SKU.
- * The Zone (and therefore the topology) is fixed by the source design (BR-52).
+ * Project copy of a Designer-authored placement. It is created once, at instantiation, from the published design and
+ * is read-only afterwards: the Consultant configures the actual customer environment without modifying the
+ * Designer-authored placement (OWN-1, owner instruction 2026-12-07). No mutator exists, and every column is
+ * non-updatable. The Zone (and therefore the topology) is fixed by the source design (BR-52).
  */
 @Entity
 @Table(name = "project_placement", schema = "project")
@@ -37,18 +39,19 @@ public class ProjectPlacement {
     @Column(name = "design_sku_id", nullable = false, updatable = false)
     private String designSkuId;
 
-    @Column(name = "sku_id", nullable = false)
+    @Column(name = "sku_id", nullable = false, updatable = false)
     private String skuId;
 
     @Column(nullable = false, updatable = false)
     private String classification;
 
-    @Column(name = "x_mm")
+    @Column(name = "x_mm", updatable = false)
     private BigDecimal xMm;
 
-    @Column(name = "y_mm")
+    @Column(name = "y_mm", updatable = false)
     private BigDecimal yMm;
 
+    @Column(updatable = false)
     private String notes;
 
     protected ProjectPlacement() {
@@ -64,13 +67,6 @@ public class ProjectPlacement {
         this.designSkuId = designSkuId;
         this.skuId = designSkuId;
         this.classification = classification;
-        this.xMm = xMm;
-        this.yMm = yMm;
-        this.notes = notes;
-    }
-
-    public void configure(String skuId, BigDecimal xMm, BigDecimal yMm, String notes) {
-        this.skuId = skuId;
         this.xMm = xMm;
         this.yMm = yMm;
         this.notes = notes;

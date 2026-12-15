@@ -28,7 +28,6 @@ import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi;
 import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi.StorageOwner;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -64,13 +63,11 @@ public class DesignService {
     private final SkuAssociationValidator skuValidator;
     private final ReferenceBomValidation bomValidation;
     private final EntityManager em;
-    private final boolean distinctSkuBasis;
 
     public DesignService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
                          PlacementRepository placements, ReferenceBomLineRepository bomLines, GeometryEngine engine,
                          DxfParser dxfParser, ObjectStorageApi storage, SkuAssociationValidator skuValidator,
-                         ReferenceBomValidation bomValidation, EntityManager em,
-                         @Value("${wallcraft.rules.layout-primary-count-basis:DISTINCT_SKU}") String basis) {
+                         ReferenceBomValidation bomValidation, EntityManager em) {
         this.designs = designs;
         this.layouts = layouts;
         this.zones = zones;
@@ -82,7 +79,6 @@ public class DesignService {
         this.skuValidator = skuValidator;
         this.bomValidation = bomValidation;
         this.em = em;
-        this.distinctSkuBasis = "DISTINCT_SKU".equals(basis);
     }
 
     // ------------------------------------------------------------------ template
@@ -111,7 +107,7 @@ public class DesignService {
     }
 
     public void delete(String designId) {
-        DesignTemplate design = get(designId);
+        DesignTemplate design = getForUpdate(designId);
         if (design.getPublicationCount() > 0) {
             // Projects may trace to a publication of this design (sourcePublicationReference must stay resolvable).
             throw DesignProblem.conflict("DESIGN_WAS_PUBLISHED",
@@ -295,7 +291,7 @@ public class DesignService {
             Layout layout = layouts.findById(zone.getLayoutId()).orElseThrow();
             facts.add(new PlacementRules.PlacementFact(layout.getLabel(), zone.getLabel(), candidate.getSkuId(),
                     candidate.getClassification()));
-            v.addAll(PlacementRules.check(facts, distinctSkuBasis));
+            v.addAll(PlacementRules.check(facts));
         }
         if (!v.isEmpty()) {
             throw DesignProblem.rejected("PLACEMENT_INVALID", "The placement violates Design rules", v);
@@ -341,6 +337,7 @@ public class DesignService {
     @Transactional(readOnly = true)
     public BomCalculationResult previewReferenceBom(String designId, List<DesignCommands.ReferenceBomLineCommand> lines) {
         DesignTemplate design = get(designId);
+        rejectMalformed(lines);
         List<String> structural = new ArrayList<>();
         List<ReferenceBomValidation.LineInput> inputs = toInputs(design, lines, structural);
         Map<String, ProductSpecification> specs = skuValidator.load(lines.stream()
@@ -357,6 +354,28 @@ public class DesignService {
                             BomCalculationResult.Level.LINE, null, String.valueOf(l.lineNo()), m)));
         }
         return new BomCalculationResult(result.bomLabel(), result.totals(), extra);
+    }
+
+    /**
+     * Rejects request lines that cannot be interpreted at all (D-01, D-02): a null line element or a classification
+     * that is not one of PRIMARY, OPTION, ADD_ON. Answered with a 422 problem in the design module's own format
+     * before any conversion, instead of an unhandled server error. A missing classification stays permitted here;
+     * whether it is allowed for the SKU is decided by the existing Reference BOM validation.
+     */
+    private static void rejectMalformed(List<DesignCommands.ReferenceBomLineCommand> lines) {
+        List<String> problems = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            DesignCommands.ReferenceBomLineCommand l = lines.get(i);
+            if (l == null) {
+                problems.add("Entry " + (i + 1) + " of the lines list is empty");
+            } else if (!ReferenceBomValidation.isKnownClassification(l.classification())) {
+                problems.add("Line " + l.lineNo() + ": classification '" + l.classification()
+                        + "' is not one of " + ReferenceBomValidation.KNOWN_CLASSIFICATIONS);
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw DesignProblem.rejected("REFERENCE_BOM_INVALID", "The Reference BOM request is malformed", problems);
+        }
     }
 
     /** Replaces the Reference BOM. Validated on save; an invalid BOM is rejected by the design module (BR-102). */
@@ -428,7 +447,9 @@ public class DesignService {
     // ------------------------------------------------------------------ publication
 
     public DesignTemplate publish(String designId) {
-        DesignTemplate design = get(designId);
+        // DP-1: the lock is taken before the state check and held through validation and the publication write, so
+        // the validated state is the published state, and an edit that was waiting sees PUBLISHED and is refused.
+        DesignTemplate design = getForUpdate(designId);
         if (design.getStatus() == DesignStatus.PUBLISHED) {
             throw DesignProblem.conflict("ALREADY_PUBLISHED", "The design is already published");
         }
@@ -441,7 +462,7 @@ public class DesignService {
     }
 
     public DesignTemplate unpublish(String designId) {
-        DesignTemplate design = get(designId);
+        DesignTemplate design = getForUpdate(designId);
         if (design.getStatus() != DesignStatus.PUBLISHED) {
             throw DesignProblem.conflict("NOT_PUBLISHED", "The design is not published");
         }
@@ -468,7 +489,14 @@ public class DesignService {
         for (Placement p : designPlacements) {
             skuValidator.check("Placement " + p.getPlacementId(), p.getSkuId(), p.getClassification(), specs, blockers);
         }
-        blockers.addAll(PlacementRules.check(placementFacts(design, null), distinctSkuBasis));
+        // Level B (OD-Q33): the complete design is re-validated, including Zone completeness.
+        List<PlacementRules.PlacementFact> facts = placementFacts(design, null);
+        blockers.addAll(PlacementRules.check(facts));
+        Map<Long, String> layoutLabels = designLayouts.stream()
+                .collect(Collectors.toMap(Layout::getLayoutId, Layout::getLabel));
+        List<PlacementRules.ZoneKey> zoneKeys = zonesByLayout.values().stream().flatMap(List::stream)
+                .map(z -> new PlacementRules.ZoneKey(layoutLabels.get(z.getLayoutId()), z.getLabel())).toList();
+        blockers.addAll(PlacementRules.completeness(zoneKeys, facts));
         if (!lines.isEmpty()) {
             List<DesignCommands.ReferenceBomLineCommand> commands = lines.stream()
                     .map(l -> new DesignCommands.ReferenceBomLineCommand(l.getLineNo(), l.getLayoutId(), l.getZoneId(),
@@ -487,8 +515,18 @@ public class DesignService {
         return designs.findById(designId).orElseThrow(() -> DesignProblem.notFound("Design " + designId));
     }
 
+    /** Loads the design with its row lock held to the end of the transaction (DP-1). */
+    private DesignTemplate getForUpdate(String designId) {
+        return designs.findByIdForUpdate(designId).orElseThrow(() -> DesignProblem.notFound("Design " + designId));
+    }
+
+    /**
+     * Loads the design under its row lock and checks that it may be edited. Every design mutation starts here, so
+     * an edit and a publication on the same design cannot interleave: an edit that holds the lock completes before
+     * publication validates, and an edit that waited for a publication sees PUBLISHED and is refused (DP-1).
+     */
     private DesignTemplate editable(String designId) {
-        DesignTemplate design = get(designId);
+        DesignTemplate design = getForUpdate(designId);
         if (!design.editable()) {
             // Published Design Truth is never modified in place (§19.3 #6); the Designer unpublishes to edit.
             throw DesignProblem.conflict("DESIGN_PUBLISHED", "A published design cannot be modified; unpublish it first");

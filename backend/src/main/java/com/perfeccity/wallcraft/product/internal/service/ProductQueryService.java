@@ -7,7 +7,6 @@ import com.perfeccity.wallcraft.product.internal.parameters.ParameterRegistry;
 import com.perfeccity.wallcraft.product.internal.persistence.SkuRepository;
 import com.perfeccity.wallcraft.product.internal.sku.Sku;
 import com.perfeccity.wallcraft.product.internal.sku.SkuStatus;
-import com.perfeccity.wallcraft.product.internal.specifications.TechnicalSpecificationPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,13 +22,10 @@ import java.util.Optional;
 public class ProductQueryService implements ProductQueryApi {
 
     private final SkuRepository skus;
-    private final TechnicalSpecificationPolicy specificationPolicy;
     private final ParameterRegistry registry;
 
-    public ProductQueryService(SkuRepository skus, TechnicalSpecificationPolicy specificationPolicy,
-                               ParameterRegistry registry) {
+    public ProductQueryService(SkuRepository skus, ParameterRegistry registry) {
         this.skus = skus;
-        this.specificationPolicy = specificationPolicy;
         this.registry = registry;
     }
 
@@ -73,6 +69,6 @@ public class ProductQueryService implements ProductQueryApi {
                 s.getHeightMm(), s.getThicknessMm(), s.getCoverageSqm(), s.getUnitOfMeasure(), s.getFinishCode(),
                 s.getColourName(), s.getColourHex(), s.getMaterial(), s.isInstallationProduct(),
                 s.getPermittedClassifications(),
-                specificationPolicy.withDerived(s.getTechnicalSpecifications(), s.getWidthMm(), s.getHeightMm()));
+                s.getTechnicalSpecifications());
     }
 }

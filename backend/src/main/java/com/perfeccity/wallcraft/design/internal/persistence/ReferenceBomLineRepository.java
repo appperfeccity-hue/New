@@ -13,11 +13,15 @@ public interface ReferenceBomLineRepository extends JpaRepository<ReferenceBomLi
 
     long countByLayoutId(Long layoutId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    // Flush before the delete, but do not clear the persistence context afterwards: clearing detached the design,
+    // layout or project loaded earlier in the same request, so its later changes were silently lost (RC-4).
+    @Modifying(flushAutomatically = true)
     @Query("delete from ReferenceBomLine l where l.designId = :designId")
     void deleteAllForDesign(String designId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    // Flush before the delete, but do not clear the persistence context afterwards: clearing detached the design,
+    // layout or project loaded earlier in the same request, so its later changes were silently lost (RC-4).
+    @Modifying(flushAutomatically = true)
     @Query("delete from ReferenceBomLine l where l.layoutId = :layoutId")
     void deleteAllForLayout(Long layoutId);
 }

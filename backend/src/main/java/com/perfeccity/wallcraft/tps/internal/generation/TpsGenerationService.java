@@ -52,8 +52,7 @@ public class TpsGenerationService implements TpsGenerationApi {
         byte[] content = pdf.render(assembler.assemble(documentId, request, now));
         String key = "documents/" + documentId + ".pdf";
         ObjectStorageApi.StoredObject stored = storage.put(StorageOwner.TPS, key, content, "application/pdf");
-        TpsDocument doc = documents.save(new TpsDocument(documentId, OFFICIAL_TITLE, request.configurationDesignId(),
-                request.protectionReference(), key, "application/pdf", stored.sizeBytes(), stored.sha256(), now));
+        TpsDocument doc = documents.save(new TpsDocument(documentId, OFFICIAL_TITLE, key, "application/pdf", stored.sizeBytes(), stored.sha256(), now));
         return reference(doc);
     }
 
@@ -76,8 +75,7 @@ public class TpsGenerationService implements TpsGenerationApi {
     }
 
     private static TpsDocumentReference reference(TpsDocument d) {
-        return new TpsDocumentReference(d.getDocumentId(), d.getTitle(), d.getRequestSubjectId(),
-                d.getProtectionReference(), d.getSizeBytes(), d.getSha256(), d.getGeneratedAt());
+        return new TpsDocumentReference(d.getDocumentId(), d.getTitle(), d.getSizeBytes(), d.getSha256(), d.getGeneratedAt());
     }
 
     /** Technical input validation failed (BR-61). */

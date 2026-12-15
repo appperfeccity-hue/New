@@ -58,16 +58,17 @@ public class ProjectQueryService implements ProjectQueryApi {
 
     @Override
     public List<ProjectReference> listProjects() {
-        return projects.findAllByOrderByUpdatedAtDesc().stream().map(ProjectQueryService::reference).toList();
+        return accessibleProjects().stream().map(ProjectQueryService::reference).toList();
     }
 
     @Override
     public Optional<ProjectReference> getProject(String configurationDesignId) {
-        return projects.findById(configurationDesignId).map(ProjectQueryService::reference);
+        return projects.findById(configurationDesignId).filter(ProjectAccess::accessible)
+                .map(ProjectQueryService::reference);
     }
 
     public List<ProjectViews.ProjectSummary> listSummaries() {
-        return projects.findAllByOrderByUpdatedAtDesc().stream()
+        return accessibleProjects().stream()
                 .map(p -> new ProjectViews.ProjectSummary(p.getConfigurationDesignId(), p.getName(), p.getSiteName(),
                         p.getSourceDesignId(), p.getSourceDesignName(), p.getSourcePublicationReference(),
                         p.getActualBomState().name(), p.getUpdatedAt()))
@@ -75,7 +76,8 @@ public class ProjectQueryService implements ProjectQueryApi {
     }
 
     public ProjectViews.ProjectDetail detail(String id) {
-        ProjectConfiguration p = projects.findById(id).orElseThrow(() -> ProjectProblem.notFound("Project " + id));
+        ProjectConfiguration p = projects.findById(id).filter(ProjectAccess::accessible)
+                .orElseThrow(() -> ProjectProblem.notFound("Project " + id));
         return detail(p);
     }
 
@@ -134,9 +136,18 @@ public class ProjectQueryService implements ProjectQueryApi {
     }
 
     public Optional<byte[]> tpsContent(String id, String documentId) {
+        if (projects.findById(id).filter(ProjectAccess::accessible).isEmpty()) {
+            return Optional.empty();
+        }
         boolean associated = tpsDocuments.findByConfigurationDesignIdOrderByRequestedAtDesc(id).stream()
                 .anyMatch(a -> a.getTpsDocumentId().equals(documentId));
         return associated ? tps.content(documentId) : Optional.empty();
+    }
+
+    /** Only the current user's own projects (N-01, C-09 option S-A). */
+    private List<ProjectConfiguration> accessibleProjects() {
+        String user = ProjectAccess.currentUser();
+        return user == null ? List.of() : projects.findByCreatedByOrderByUpdatedAtDesc(user);
     }
 
     private static ProjectReference reference(ProjectConfiguration p) {

@@ -8,26 +8,15 @@ import java.util.Set;
  * Immutable input supplied by the calling authority (Design for the Reference BOM, Project for the Actual BOM).
  * Quantities are explicit inputs; permitted classifications are supplied by the caller from Product Truth.
  */
-public record BomCalculationRequest(String bomLabel, List<Line> lines, PrimaryCountBasis primaryCountBasis) {
+public record BomCalculationRequest(String bomLabel, List<Line> lines) {
 
     /** BOM classes as consumed by the capability (classification usage). Installation Products are not a class. */
     public enum Classification {
         PRIMARY, OPTION, ADD_ON
     }
 
-    /**
-     * Counting basis for the layout maximum of 3 Primary SKUs (BR-91). The interpretation is open under Q-33;
-     * DISTINCT_SKU is the configured default.
-     */
-    public enum PrimaryCountBasis {
-        DISTINCT_SKU, PRIMARY_LINES
-    }
-
     public BomCalculationRequest {
         lines = List.copyOf(lines);
-        if (primaryCountBasis == null) {
-            primaryCountBasis = PrimaryCountBasis.DISTINCT_SKU;
-        }
     }
 
     /**

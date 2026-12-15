@@ -10,7 +10,6 @@ import com.perfeccity.wallcraft.project.internal.actualbom.ActualBomValidation;
 import com.perfeccity.wallcraft.project.internal.adaptations.SiteAdaptation;
 import com.perfeccity.wallcraft.project.internal.configuration.ProjectConfiguration;
 import com.perfeccity.wallcraft.project.internal.dimensions.ProjectLayout;
-import com.perfeccity.wallcraft.project.internal.finishes.VariantSelectionPolicy;
 import com.perfeccity.wallcraft.project.internal.lifecycle.ActualBomState;
 import com.perfeccity.wallcraft.project.internal.persistence.ActualBomLineRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectConfigurationRepository;
@@ -27,9 +26,6 @@ import com.perfeccity.wallcraft.project.internal.tpsassociation.ProjectTpsDocume
 import com.perfeccity.wallcraft.project.internal.tpsassociation.TpsRequestFactory;
 import com.perfeccity.wallcraft.tps.api.TpsDocumentReference;
 import com.perfeccity.wallcraft.tps.api.TpsGenerationApi;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,14 +56,12 @@ public class ProjectService {
     private final ProductQueryApi products;
     private final ActualBomValidation bomValidation;
     private final TpsGenerationApi tps;
-    private final boolean distinctSkuBasis;
 
     public ProjectService(ProjectConfigurationRepository projects, ProjectLayoutRepository layouts,
                           ProjectZoneRepository zones, ProjectPlacementRepository placements,
                           SiteAdaptationRepository adaptations, ActualBomLineRepository bomLines,
                           ProjectTpsDocumentRepository tpsDocuments, SourceDesignResolver sourceDesigns,
-                          ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps,
-                          @Value("${wallcraft.rules.layout-primary-count-basis:DISTINCT_SKU}") String basis) {
+                          ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps) {
         this.projects = projects;
         this.layouts = layouts;
         this.zones = zones;
@@ -79,7 +73,6 @@ public class ProjectService {
         this.products = products;
         this.bomValidation = bomValidation;
         this.tps = tps;
-        this.distinctSkuBasis = "DISTINCT_SKU".equals(basis);
     }
 
     // ------------------------------------------------------------------ instantiation
@@ -142,28 +135,15 @@ public class ProjectService {
         return layout;
     }
 
-    public ProjectPlacement configurePlacement(String id, long placementId, ProjectCommands.ConfigurePlacement c) {
-        ProjectConfiguration p = preparing(id);
-        ProjectPlacement placement = placements.findById(placementId)
-                .filter(pl -> pl.getConfigurationDesignId().equals(id))
-                .orElseThrow(() -> ProjectProblem.notFound("Placement " + placementId));
-        Map<String, ProductSpecification> specs = products.getProducts(
-                Stream.of(placement.getDesignSkuId(), c.skuId()).filter(Objects::nonNull).toList());
-        List<String> v = new ArrayList<>(VariantSelectionPolicy.check(specs.get(placement.getDesignSkuId()),
-                specs.get(c.skuId()), placement.getClassification()));
-        if (v.isEmpty()) {
-            List<ActualPlacementRules.Fact> facts = placementFacts(id, placement.getId(), c.skuId());
-            v.addAll(ActualPlacementRules.check(facts, distinctSkuBasis));
-        }
-        if (!v.isEmpty()) {
-            throw ProjectProblem.rejected("PLACEMENT_INVALID", "The actual placement is not permitted", v);
-        }
-        placement.configure(c.skuId(), c.xMm(), c.yMm(), c.notes());
-        p.touch();
-        return placement;
+    private Set<String> zoneKeys(String id) {
+        Map<Long, String> layoutLabel = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
+                .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
+        return zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
+                .map(z -> layoutLabel.get(z.getSourceLayoutId()) + "/" + z.getLabel())
+                .collect(Collectors.toSet());
     }
 
-    private List<ActualPlacementRules.Fact> placementFacts(String id, Long overrideId, String overrideSku) {
+    private List<ActualPlacementRules.Fact> placementFacts(String id) {
         Map<Long, String> layoutLabel = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
                 .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
         Map<Long, String> zoneLabel = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
@@ -171,7 +151,7 @@ public class ProjectService {
         return placements.findByConfigurationDesignIdOrderById(id).stream()
                 .map(pl -> new ActualPlacementRules.Fact(layoutLabel.get(pl.getSourceLayoutId()),
                         zoneLabel.get(pl.getSourceZoneId()),
-                        pl.getId().equals(overrideId) ? overrideSku : pl.getSkuId(), pl.getClassification()))
+                        pl.getSkuId(), pl.getClassification()))
                 .toList();
     }
 
@@ -219,6 +199,7 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public BomCalculationResult previewActualBom(String id, List<ProjectCommands.ActualBomLineCommand> lines) {
         ProjectConfiguration p = get(id);
+        rejectMalformed(lines);
         List<String> structural = new ArrayList<>();
         List<ActualBomValidation.LineInput> inputs = toInputs(p, lines, structural);
         Map<String, ProductSpecification> specs = products.getProducts(lines.stream()
@@ -240,6 +221,28 @@ public class ProjectService {
         return new BomCalculationResult(result.bomLabel(), result.totals(), all);
     }
 
+    /**
+     * Rejects request lines that cannot be interpreted at all (D-01, D-02): a null line element or a classification
+     * that is not one of PRIMARY, OPTION, ADD_ON. Answered with a 422 problem in the project module's own format
+     * before any conversion, instead of an unhandled server error. A missing classification stays permitted here;
+     * whether it is allowed for the SKU is decided by the existing Actual BOM validation.
+     */
+    private static void rejectMalformed(List<ProjectCommands.ActualBomLineCommand> lines) {
+        List<String> problems = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            ProjectCommands.ActualBomLineCommand l = lines.get(i);
+            if (l == null) {
+                problems.add("Entry " + (i + 1) + " of the lines list is empty");
+            } else if (!ActualBomValidation.isKnownClassification(l.classification())) {
+                problems.add("Line " + l.lineNo() + ": classification '" + l.classification()
+                        + "' is not one of " + ActualBomValidation.KNOWN_CLASSIFICATIONS);
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw ProjectProblem.rejected("ACTUAL_BOM_INVALID", "The Actual BOM request is malformed", problems);
+        }
+    }
+
     /** PREPARE: the Consultant adjusts the Actual BOM. Invalid combinations are rejected here (BR-102, AC-44). */
     public List<ActualBomLine> saveActualBom(String id, List<ProjectCommands.ActualBomLineCommand> lines) {
         ProjectConfiguration p = preparing(id);
@@ -257,7 +260,7 @@ public class ProjectService {
 
     /** VALIDATE. */
     public ProjectConfiguration validate(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.PREPARED, "validate");
         requireValid(p, "ACTUAL_BOM_INVALID", "Validation failed");
         p.markValidated();
@@ -266,7 +269,7 @@ public class ProjectService {
 
     /** APPROVE — re-validated at approval (BR-102). */
     public ProjectConfiguration approve(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.VALIDATED, "approve");
         requireValid(p, "ACTUAL_BOM_INVALID", "Approval refused: the Actual BOM is not valid");
         p.approve(currentUser());
@@ -275,14 +278,14 @@ public class ProjectService {
 
     /** PROTECT — the protection decision belongs to Project Truth (BR-56). */
     public ProjectConfiguration protect(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.APPROVED, "protect");
         p.protect(currentUser());
         return p;
     }
 
     public ProjectConfiguration reopen(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         if (p.getActualBomState() == ActualBomState.PROTECTED) {
             // Post-protection revision is not defined (Q-17); a protected Actual BOM stays immutable.
             throw ProjectProblem.conflict("ACTUAL_BOM_PROTECTED", "A protected Actual BOM cannot be reopened (Q-17)");
@@ -353,7 +356,8 @@ public class ProjectService {
             v.add("The Actual BOM is empty");
         }
         v.addAll(ActualBomValidation.describe(previewActualBom(p.getConfigurationDesignId(), commands)));
-        v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId(), null, null), distinctSkuBasis));
+        v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId()),
+                zoneKeys(p.getConfigurationDesignId())));
         Map<String, ProductSpecification> specs = products.getProducts(placements
                 .findByConfigurationDesignIdOrderById(p.getConfigurationDesignId()).stream()
                 .map(ProjectPlacement::getSkuId).collect(Collectors.toSet()));
@@ -413,11 +417,23 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public ProjectConfiguration get(String id) {
-        return projects.findById(id).orElseThrow(() -> ProjectProblem.notFound("Project " + id));
+        return projects.findById(id).filter(ProjectAccess::accessible)
+                .orElseThrow(() -> ProjectProblem.notFound("Project " + id));
+    }
+
+    /**
+     * Loads the project with its row lock held to the end of the transaction (R-01). Used by every lifecycle
+     * transition and, through {@link #preparing}, by every edit, so that the state check and the write it guards are atomic with
+     * respect to other transitions on the same project: a save that saw PREPARED completes before a concurrent
+     * validate/approve/protect reads the project, and a save that arrives after protection sees PROTECTED.
+     */
+    private ProjectConfiguration getForUpdate(String id) {
+        return projects.findByIdForUpdate(id).filter(ProjectAccess::accessible)
+                .orElseThrow(() -> ProjectProblem.notFound("Project " + id));
     }
 
     private ProjectConfiguration preparing(String id) {
-        ProjectConfiguration p = get(id);
+        ProjectConfiguration p = getForUpdate(id);
         if (!p.getActualBomState().editable()) {
             throw ProjectProblem.conflict("PROJECT_LOCKED", "The project is " + p.getActualBomState()
                     + "; " + (p.getActualBomState() == ActualBomState.PROTECTED
@@ -434,7 +450,6 @@ public class ProjectService {
     }
 
     private static String currentUser() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth == null ? null : auth.getName();
+        return ProjectAccess.currentUser();
     }
 }

@@ -53,20 +53,19 @@ public class TpsDocumentAssembler {
 
         blocks.add(new Heading("2. Wall layouts and zones (approved project configuration)"));
         for (TpsGenerationRequest.LayoutSpec l : r.layouts()) {
-            double sx = ratio(l.actualWidthMm(), l.designWidthMm());
-            double sy = ratio(l.actualHeightMm(), l.designHeightMm());
+            // C-03: Zone geometry is drawn exactly as published; actual dimensions are stated, never used to derive
+            // scaled Zone geometry or areas (BR-07, GR-82, governance rule 11).
             List<DrawingPolygon> polygons = l.zones().stream()
-                    .map(z -> new DrawingPolygon(z.label(), z.polygon().stream()
-                            .map(p -> new double[]{p[0] * sx, p[1] * sy}).toList()))
-                    .toList();
-            blocks.add(new Drawing("Layout " + l.label() + " — actual " + mm(l.actualWidthMm()) + " × "
-                    + mm(l.actualHeightMm()) + " mm (design " + mm(l.designWidthMm()) + " × " + mm(l.designHeightMm())
-                    + " mm; zone boundaries shown proportionally)", l.actualWidthMm().doubleValue(),
-                    l.actualHeightMm().doubleValue(), polygons));
-            List<List<String>> rows = l.zones().stream().map(z -> List.of(z.label(),
-                    sqm(z.areaMm2()), sqm(z.areaMm2().multiply(BigDecimal.valueOf(sx * sy)))
-            )).toList();
-            blocks.add(new Table(List.of("Zone", "Design area (m²)", "Actual area (m²)"), rows, new float[]{1, 2, 2}));
+                    .map(z -> new DrawingPolygon(z.label(), z.polygon())).toList();
+            blocks.add(new Drawing("Layout " + l.label() + " — published design geometry " + mm(l.designWidthMm())
+                    + " × " + mm(l.designHeightMm()) + " mm", l.designWidthMm().doubleValue(),
+                    l.designHeightMm().doubleValue(), polygons));
+            blocks.add(new KeyValues(List.of(
+                    new KeyValue("Design dimensions (mm)", mm(l.designWidthMm()) + " × " + mm(l.designHeightMm())),
+                    new KeyValue("Actual site dimensions (mm)", l.actualWidthMm() == null ? "Not recorded"
+                            : mm(l.actualWidthMm()) + " × " + mm(l.actualHeightMm())))));
+            List<List<String>> rows = l.zones().stream().map(z -> List.of(z.label(), sqm(z.areaMm2()))).toList();
+            blocks.add(new Table(List.of("Zone", "Design Zone area (m²)"), rows, new float[]{1, 2}));
         }
 
         blocks.add(new Heading("3. Actual placements"));
@@ -109,10 +108,6 @@ public class TpsDocumentAssembler {
         return new PdfRenderingApi.PdfDocumentSpec(TpsGenerationApi.OFFICIAL_TITLE,
                 r.configurationDesignId() + " · " + r.projectName() + " · Protection " + r.protectionReference(),
                 blocks, "Perfeccity WallCraft OS · " + documentId + " · " + TpsGenerationApi.OFFICIAL_TITLE);
-    }
-
-    private static double ratio(BigDecimal actual, BigDecimal design) {
-        return design == null || design.signum() == 0 ? 1.0 : actual.doubleValue() / design.doubleValue();
     }
 
     private static String mm(BigDecimal v) {

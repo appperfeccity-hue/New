@@ -1,13 +1,12 @@
 {
   "dictionary": "Canonical Parameter Dictionary",
   "version": "1.0-placeholder",
-  "notice": "PLACEHOLDER. The frozen CPD v1.0 (G3) was not supplied (Q-26). These sample definitions exercise the CPD contract elements CPD-01 to CPD-09 only and MUST be replaced by the frozen G3 definitions before release.",
+  "notice": "PLACEHOLDER — NOT THE PRODUCTION PARAMETER CONTRACT. The frozen CPD v1.0 (G3) was not supplied (Q-26). These sample definitions exercise the CPD contract elements CPD-01 to CPD-09 only and MUST be replaced by the frozen G3 definitions before release. No derivation formulas are defined here (C-04).",
   "parameters": [
     { "code": "FIRE_RATING", "label": "Fire rating class", "parameterType": "input", "dataType": "string", "unit": null, "required": false, "nullable": true, "persistenceOwner": "product", "scope": "SKU_TECHNICAL_SPECIFICATION" },
     { "code": "MOISTURE_RESISTANCE", "label": "Moisture resistance", "parameterType": "input", "dataType": "string", "unit": null, "required": false, "nullable": true, "persistenceOwner": "product", "scope": "SKU_TECHNICAL_SPECIFICATION" },
     { "code": "WEIGHT_KG_PER_UNIT", "label": "Weight per unit", "parameterType": "input", "dataType": "decimal", "unit": "kg", "required": false, "nullable": true, "persistenceOwner": "product", "scope": "SKU_TECHNICAL_SPECIFICATION" },
     { "code": "INSTALLATION_METHOD", "label": "Installation method", "parameterType": "input", "dataType": "string", "unit": null, "required": false, "nullable": false, "persistenceOwner": "product", "scope": "SKU_TECHNICAL_SPECIFICATION" },
-    { "code": "PANEL_AREA_SQM", "label": "Panel face area (derived from width × height)", "parameterType": "derived", "dataType": "decimal", "unit": "sqm", "required": false, "nullable": true, "persistenceOwner": "product", "scope": "SKU_TECHNICAL_SPECIFICATION" },
     { "code": "LAYOUT_WIDTH_MM", "label": "Layout width", "parameterType": "input", "dataType": "decimal", "unit": "mm", "required": true, "nullable": false, "persistenceOwner": "design", "scope": "LAYOUT" },
     { "code": "LAYOUT_HEIGHT_MM", "label": "Layout height", "parameterType": "input", "dataType": "decimal", "unit": "mm", "required": true, "nullable": false, "persistenceOwner": "design", "scope": "LAYOUT" },
     { "code": "ZONE_AREA_MM2", "label": "Zone area (derived from validated Face)", "parameterType": "derived", "dataType": "decimal", "unit": "mm2", "required": false, "nullable": false, "persistenceOwner": "design", "scope": "ZONE" },
