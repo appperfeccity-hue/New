@@ -14,7 +14,7 @@ Authoritative contract: `docs/contracts/g2-amendment-primary-product-role-v1.0-r
 
 Rules you must enforce:
 
-- The Product Role (e.g. `PANEL` / `SUPPORTING_PRODUCT`) and BOM classification are **explicit, persisted Product Truth attributes**.
+- The Product Role (e.g. `PANEL` / `SUPPORTING_PRODUCT`) and BOM classification are defined by rev10 as **explicit, persisted Product Truth attributes**. **At the current commit (`ba49f66`) they are contract-approved but NOT implemented and NOT AUTHORIZED** (rev10 "Implementation status: NOT AUTHORIZED", line 14; the AB-01 role lock is "not yet implemented", stage-3c Q-S3-13a). The rules below govern *if/when* implementation is separately authorized.
 - They are **never derived or inferred** from family, category, profile, variant, name, installation-product flag, visibility, or naming. (Stage 1: the independent product-classification attributes.)
 - **Consistency checks may reject an invalid combination; they must never fill in or change another attribute.** A cross-attribute *constraint* (e.g. "this role requires that classification") is permitted and is **not** inference — it rejects, it does not backfill. Do not confuse "attributes are independent" with "attributes may not constrain each other."
 - Do not place a role column in BOM tables. Role lives in the Product schema. Consumers read it read-only.

@@ -17,7 +17,7 @@ The frontend is a **controlled consumer**. Every invariant in `architecture-cont
 
 - Types mirror the backend contract. Do not invent fields the API does not return, and do not persist a local copy of Product Truth attributes as a source of truth (consume them).
 - Keep state transitions aligned with backend lifecycles (e.g. Actual BOM PREPARE→VALIDATE→APPROVE→PROTECT; disable TPS actions until protected — `bom-and-tps.md`).
-- Reflect `NOT A COMMERCIAL QUOTATION` faithfully wherever TPS is displayed; never render TPS as a price quote.
+- Reflect the official TPS title (which retains "NOT A COMMERCIAL QUOTATION") faithfully wherever TPS is displayed; never render TPS as a price quote.
 
 ## Workspace & conventions
 
@@ -26,6 +26,6 @@ The frontend is a **controlled consumer**. Every invariant in `architecture-cont
 
 ## Verify (Stage 5)
 
-- Run the frontend test and type-check commands the project actually defines (inspect `frontend/package.json` scripts). Typical shape: `npm run -w @wallcraft/frontend test` / `… typecheck` / `… lint` — confirm the real script names first.
+- Run the scripts the project actually defines in `frontend/package.json`: `dev`, `build`, `preview`, `test` (there are no separate `typecheck`/`lint` scripts at this commit — type errors surface via `build`). Confirm the invocation (workspace vs. directory) before relying.
 - Playwright E2E where the project has it; use the pre-installed Chromium and pass `--trace off` unless debugging a failure.
 - Record real output; never claim a green run you did not execute.

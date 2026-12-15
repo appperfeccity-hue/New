@@ -4,7 +4,7 @@ description: Use when building, changing, testing, auditing, or releasing any pa
 license: MIT
 metadata:
   author: Perfeccity WallCraft OS — Governance Owner
-  version: "1.0.0"
+  version: "1.1.0"
   domain: application-engineering
   triggers: Perfeccity, WallCraft OS, Product Truth, Design Truth, Project Truth, placement immutability, Reference BOM, Actual BOM, TPS, Spring Modulith, Babylon.js, Flyway, product role, SKU, geometry
   role: orchestrator
@@ -93,8 +93,8 @@ These are enforced in **frontend, backend, and persistence** layers. Full detail
 1. **One Fact → One Authoritative Owner → Many Controlled Consumers.** Product Truth ≠ Design Truth ≠ Project Truth. No second product master; no duplicated authority; no consultant-authored reusable designs. (`architecture-contract`, `product-truth`, `design-truth`, `project-truth`.)
 2. **Consultant placement immutability.** Consultants may change actual Wall/Layout/Zone measurements and geometry. They must **not** create, delete, move, reposition, rotate, rearrange, re-SKU, re-variant, re-coordinate, or re-annotate Designer-authored placements. A selected variant is not permission to replace an authored variant. Geometry customization and placement modification are separate operations. (`project-truth`.)
 3. **Two BOM authorities only** — Reference BOM (Design Truth, Designer-authored) and Actual BOM (Project Truth). No additional BOM types. Actual BOM follows **PREPARE → VALIDATE → APPROVE → PROTECT**; only a *protected* Actual BOM is eligible for TPS. (`bom-and-tps`.)
-4. **TPS is a technical planning document titled "NOT A COMMERCIAL QUOTATION".** No commercial quotation functionality in TPS. `generateTps`, `regenerateTps`, `associateTps` stay distinct. TPS must not become a second Project authority. (`bom-and-tps`.)
-5. **Product Role independence.** The canonical Product Role (PANEL / SUPPORTING_PRODUCT) and BOM classification are Product Truth attributes. They are never derived or inferred from family, category, profile, variant, name, installation-product flag, visibility, or naming. Consistency checks may *reject* a combination; they must never *fill in or change* another attribute. (`product-truth`, and the live `g2-amendment-primary-product-role` contract.)
+4. **TPS is a technical planning document.** Its official title (constant `TpsGenerationApi.OFFICIAL_TITLE`) is "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION"; the hard rule is that the title must **retain** "NOT A COMMERCIAL QUOTATION" and TPS must carry no commercial-quotation functionality. Generation, regeneration (per `gd-3-q17-a08` / Q-17) and association (Project-owned history) stay distinct concerns — the code exposes `generate(...)`; verify actual method names before relying. TPS must not become a second Project authority. (`bom-and-tps`.)
+5. **Product Role independence.** The canonical Product Role (PANEL / SUPPORTING_PRODUCT) and BOM classification are Product Truth attributes. They are never derived or inferred from family, category, profile, variant, name, installation-product flag, visibility, or naming. Consistency checks may *reject* a combination; they must never *fill in or change* another attribute. **At the current commit this is contract-approved (rev10) but NOT implemented / NOT AUTHORIZED; the guardrail governs if/when it is implemented.** (`product-truth`, and the live `g2-amendment-primary-product-role` contract.)
 6. **Modular monolith.** One backend application, one PostgreSQL database, explicit Spring Modulith module boundaries (`api/` public, `internal/` private), contract-driven integration. Microservice decomposition is an architecture redesign requiring explicit governance approval, never an incidental refactor. (`module-boundaries`. Eval Scenario F.)
 7. **No heuristics as a substitute for canonical Product Truth.** Never use SKU prefixes, category names, or temporary heuristics in place of canonical attributes.
 

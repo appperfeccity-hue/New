@@ -43,7 +43,7 @@ perfeccity-app-engineering/
 
 ## Notes on scope & activation
 
-- **Agents:** whether `agents/*.md` are auto-registered as invokable subagents depends on the installed Claude Code version's conventions for skill-bundled agents. If your version does not auto-register skill-local agents, treat them as role briefs: load the matching `agents/*.md` and run that role inline. See VALIDATION.md "Known limitations".
+- **Agents:** Claude Code registers subagents from `.claude/agents/` (project/user) or a plugin's `agents/`; this repo's `.claude/` currently has no `agents/` directory, and a `skills/<name>/agents/` path is not a documented auto-registration location. Treat these `agents/*.md` as **role briefs** the skill loads and runs inline. To make them invokable subagents, copy them to `.claude/agents/` or package the skill as a plugin (a layout change needing separate authorization). The external reviewer should confirm the behavior on the installed version. See VALIDATION.md "Known limitations".
 - **Progressive disclosure:** `SKILL.md`'s `description` is the activation hook; the body routes to `references/*` on demand so context stays small.
 
 ## Alternative placements

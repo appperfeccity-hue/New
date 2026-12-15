@@ -30,11 +30,11 @@ Never short-circuit the gate: generating TPS from an unprotected Actual BOM must
   - **TPS module** owns the technical planning *documents*.
   - Orchestration *coordinates* operations; it is not an authority.
   - TPS must **not** become another Project authority.
-- Keep these operations **distinct** — do not merge them:
-  - `generateTps` — produce a TPS from a protected Actual BOM.
-  - `regenerateTps` — regenerate per the snapshot/regeneration decision.
-  - `associateTps` — associate a TPS with a project (history).
-- **Document title must be exactly: `NOT A COMMERCIAL QUOTATION`.** This is a hard requirement. Do not soften, translate away, or omit it.
+- Keep these **concerns distinct** — do not merge them. Verify actual method names against the code before relying; at this commit the TPS module exposes `generate(...)` and an internal `assemble(...)`:
+  - **generation** — produce a TPS from a protected Actual BOM (`TpsGenerationApi.generate`).
+  - **regeneration** — per the snapshot/regeneration decision (`gd-3-q17-a08` / Q-17).
+  - **association** — associate a TPS with a project and record history (Project-owned).
+- **Official document title** (constant `TpsGenerationApi.OFFICIAL_TITLE`): "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION". Hard requirement: the title must **retain** the clause "NOT A COMMERCIAL QUOTATION" and TPS must carry no commercial-quotation functionality. Do not soften, translate away, or omit it.
 - **No commercial quotation functionality in TPS.** No pricing-as-quote, no customer-facing price totals presented as an offer, no order/quote conversion. If someone asks for quotation features in TPS, reject and escalate — that is a new authority/domain, not a TPS enhancement.
 
 ## When you touch BOM/TPS
@@ -42,4 +42,4 @@ Never short-circuit the gate: generating TPS from an unprotected Actual BOM must
 1. Confirm which BOM authority owns the data (Design = Reference, Project = Actual).
 2. Keep `bomcalculation`/`tps` as capabilities — they read owners' data and compute/document; they never become the owner.
 3. Preserve the lifecycle gate and the three distinct TPS operations.
-4. Tests assert: unprotected → TPS rejected; title is exactly `NOT A COMMERCIAL QUOTATION`; no extra BOM type; shared structural invariants hold on both BOMs.
+4. Tests assert: unprotected → TPS rejected; title retains "NOT A COMMERCIAL QUOTATION" (full official title "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION"); no extra BOM type; shared structural invariants hold on both BOMs.

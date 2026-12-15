@@ -43,7 +43,7 @@ void verifiesModuleStructure() {
 }
 ```
 
-Run it in Stage 5 for any cross-module change. If no such test exists yet, propose adding one (it is a safe, high-value guard) — but confirm the application class name against the tree first; do not assume it.
+Run it in Stage 5 for any cross-module change. The repo already has `backend/src/test/.../architecture/ArchitectureTest.java` and `BoundaryRulesTest.java` (one uses `ApplicationModules.of(...)`); run them for any cross-module change. Confirm the application class name against the tree before relying on a specific entry point.
 
 ## New dependency = architectural decision
 

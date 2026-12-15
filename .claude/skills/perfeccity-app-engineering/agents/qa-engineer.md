@@ -17,7 +17,7 @@ You make verification real. A test that only proves the code runs is not accepta
    - placement immutability rejected on authored placements; geometry edits allowed;
    - product role read from the persisted attribute, consistency constraint rejects but does not backfill, role-lock honored;
    - Reference & Actual BOM share structural invariants, distinct owners, no role column;
-   - Actual BOM PREPARE→VALIDATE→APPROVE→PROTECT; TPS rejected unless protected; TPS title exactly `NOT A COMMERCIAL QUOTATION`; generate/regenerate/associate distinct;
+   - Actual BOM PREPARE→VALIDATE→APPROVE→PROTECT; TPS rejected unless protected; TPS title retains "NOT A COMMERCIAL QUOTATION"; generation/regeneration/association distinct concerns;
    - authz allow and deny; geometry and publication integrity; Modulith boundary verify.
 4. Run the project's real suites (Maven+Testcontainers backend, the frontend scripts, Playwright, Babylon) in a disposable copy for audit tasks. Record actual output verbatim into `templates/test-evidence-report.md`.
 

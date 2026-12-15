@@ -25,7 +25,7 @@ For each applicable invariant, the test(s) proving it holds, including the **neg
 | Product role independence (reject-not-backfill) |  |  |  |
 | Two BOM / shared structural invariants |  |  |  |
 | Actual BOM lifecycle; TPS requires protected |  |  |  |
-| TPS title `NOT A COMMERCIAL QUOTATION`; ops distinct |  |  |  |
+| TPS title retains "NOT A COMMERCIAL QUOTATION"; ops distinct |  |  |  |
 | Authz allow + deny |  |  |  |
 | Module boundaries (Modulith verify) |  |  |  |
 

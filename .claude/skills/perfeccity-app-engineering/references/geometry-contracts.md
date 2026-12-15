@@ -1,6 +1,6 @@
 # Geometry Contracts
 
-Enforce the layering: **Product Core → Design Core → Project Core.** These are three distinct geometry concerns with distinct owners. Do not create competing geometry authorities.
+Enforce the layering: **Product Core → Design Core → Project Core.** These are three distinct geometry concerns with distinct owners. Do not create competing geometry authorities. (The "Core" layering vocabulary follows `docs/decisions/architecture-audit-2026-12-11-owner-decisions-ar-1-to-ar-5.md`; treat it as framing for the three owners below, not a pervasive contract term.)
 
 ## The three cores
 

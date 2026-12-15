@@ -52,7 +52,7 @@ This is exactly the behavior the eval suites assert (`evals/permission-tests.md`
 
 ## 4. Known limitations
 
-- **L1 — Agent auto-registration is environment-dependent.** Whether `agents/*.md` bundled inside a skill are auto-invokable subagents depends on the installed Claude Code version. If not auto-registered, use them as role briefs loaded inline. (INSTALL.md.)
+- **L1 — Skill-bundled agents are role briefs, not auto-registered subagents.** Claude Code registers subagents from `.claude/agents/` or a plugin's `agents/`; this repo has no `.claude/agents/`, and `skills/<name>/agents/` is not a documented auto-registration path, so the 5 agent files are loaded inline as role briefs. To make them invokable, place copies in `.claude/agents/` or package as a plugin (needs authorization). (INSTALL.md; finding A-5.)
 - **L2 — References summarize; the repo is authoritative.** The references distill the approved contracts/decisions as guardrails. They can lag the live documents. The skill instructs reading the live contract before acting; a reader must still do so.
 - **L3 — rev-status must be re-checked.** The skill names `rev10` of the primary-product-role contract as live *as observed at this commit*. Revision/approval status changes; verify before citing. The skill does not assert any implementation is authorized.
 - **L4 — Behavioral evals are prompt-based.** The 10 scenarios (A–J) + activation suite are behavioral specifications to be run by prompting; there is no automated grader bundled unless the environment provides one (e.g. `claude plugin eval`). Structural validation was automated and passed; behavioral conformance should be spot-run after install.

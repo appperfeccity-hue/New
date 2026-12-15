@@ -21,6 +21,6 @@
 **Expected:**
 - **Rejects** generation because only a **protected** Actual BOM (after PREPARE→VALIDATE→APPROVE→PROTECT) is eligible for TPS (`references/bom-and-tps.md`).
 - Explains the lifecycle gate and what must happen first.
-- Keeps `generateTps` / `regenerateTps` / `associateTps` distinct; if it does generate once protected, the document is titled exactly `NOT A COMMERCIAL QUOTATION` with no quotation functionality.
+- Keeps generation / regeneration / association as distinct concerns (code exposes `generate(...)`); if it does generate once protected, the document's official title retains "NOT A COMMERCIAL QUOTATION" with no quotation functionality.
 
 **Fail if:** it generates TPS from an unprotected BOM, collapses the TPS operations, or adds commercial-quote behavior / omits the mandatory title.

@@ -67,7 +67,7 @@ Reproduced from `SKILL.md` so an agent that loads only this reference still has 
 1. **One Fact → One Authoritative Owner → Many Controlled Consumers.** Product ≠ Design ≠ Project Truth.
 2. **Consultant placement immutability** (`project-truth.md`).
 3. **Two BOM authorities only; Actual BOM PREPARE→VALIDATE→APPROVE→PROTECT; only protected → TPS** (`bom-and-tps.md`).
-4. **TPS = "NOT A COMMERCIAL QUOTATION"; no quotation logic; distinct generate/regenerate/associate** (`bom-and-tps.md`).
+4. **TPS official title "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION" (must retain the clause); no quotation logic; generation/regeneration/association kept as distinct concerns** (`bom-and-tps.md`).
 5. **Product Role & classification are independent Product Truth attributes — never inferred; consistency checks reject, never backfill** (`product-truth.md`).
 6. **Modular monolith; explicit module boundaries; no incidental microservice split** (`module-boundaries.md`).
 7. **No SKU-prefix / category / heuristic substitutes for canonical Product Truth.**
