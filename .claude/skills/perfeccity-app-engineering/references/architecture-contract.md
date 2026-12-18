@@ -8,6 +8,21 @@ This reference tells you **where the authoritative rules live** and summarizes t
 
 Root project: `wallcraft-os` (`pom.xml`, root `package.json`).
 
+## Computational Design — Definition (ratified G6-CDEF)
+
+Ratified at gate G6-CDEF on 2026-12-18; derived from concept package 2026-12-18 (Documents 1/4/7/9). Definition of record:
+
+> **Computational Design** is a systematic methodology by which an authority constructs, constrains, computes and validates its own artifacts — using product geometry as input, designer-defined inputs, explicit rules, parametric relationships, geometric constraints, and deterministic computational/geometric algorithms — producing controlled, authoritative outputs, **including an explicit validity verdict as a first-class output**, **without altering which authority owns which fact**.
+
+Ratified clauses:
+
+- **C-α (containment).** Parametric Design is a technique contained within Computational Design. Computational Design is **not** "advanced Parametric Design."
+- **C-β (validation elevated).** A validity verdict (e.g. RFC 7807 violations gating the Actual BOM lifecycle) is a **defining** output of Computational Design, not an incidental one.
+- **C-γ (authority-neutral).** Computational Design operates independently inside each authority (Product, Design, Project) and **never relocates fact ownership** — it is the "Control" of the ICO overlay, not a fourth authority or a shared engine.
+- **C-δ (determinism / exclusions).** Computational Design in WallCraft is deterministic and operator-driven. It does **not** require, and this definition does **not** introduce, Generative Design or AI.
+
+This section is documentary: it defines a term and introduces no new business rule, module, geometry-ownership change, or lifecycle state.
+
 ## Technology baseline
 
 - **Backend:** Java 21, Spring Boot 3.5.x, Spring Modulith, Maven, REST, PostgreSQL 16, Flyway, Testcontainers.
