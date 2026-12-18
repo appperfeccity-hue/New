@@ -76,3 +76,7 @@ This copy includes Documentation Corrigenda C1 and C2, whose corrections the own
 - AR-05 (C2): `internal/web` added to the canonical package structure; three controllers documented as permitted outside it (§3, §4.2, §5.2, §6.2, §8.2).
 
 No module, dependency, ownership or business rule changed. Version label: **G4 v1.0 — Documentation Corrigenda C1 and C2** (owner decisions, 2026-12-05).
+
+## Ratified definitions
+
+- **Computational Design** — defined in the architecture contract, [`.claude/skills/perfeccity-app-engineering/references/architecture-contract.md`](../../.claude/skills/perfeccity-app-engineering/references/architecture-contract.md) (section "Computational Design — Definition"). Ratified at gate **G6-CDEF** (owner decision, 2026-12-18) and recorded in commit `4c93b90` on `wp-1-placement-immutability`. Documentary only: it defines a term and changes no module, dependency, ownership, geometry split, lifecycle state, or business rule.
