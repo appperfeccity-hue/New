@@ -1,0 +1,83 @@
+name: Build and test
+
+# Runs on every push. Read-only: it never deploys, publishes or changes the repository.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend and 3D library
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - name: Known vulnerabilities in production packages
+        run: npm audit --omit=dev --audit-level=high
+
+  backend:
+    name: Backend, module checks and database tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Includes Spring Modulith verification and Testcontainers (PostgreSQL 16) tests.
+      - name: Compile, test and package
+        run: mvn -B -ntp -f backend/pom.xml verify
+      - name: Test totals
+        if: always()
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          t = dict(tests=0, failures=0, errors=0, skipped=0)
+          for f in glob.glob("backend/target/surefire-reports/TEST-*.xml"):
+              root = ET.parse(f).getroot()
+              for k in t:
+                  t[k] += int(root.get(k, 0))
+          print("Backend tests: " + ", ".join(f"{k} {v}" for k, v in t.items()))
+          PY
+
+  java-dependencies:
+    name: Java dependency report (does not block)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan backend/pom.xml
+        run: |
+          set +e
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.8.1 \
+            scan source --lockfile=/src/backend/pom.xml
+          code=$?
+          case $code in
+            0) echo "::notice::No known vulnerabilities found in Java dependencies." ;;
+            1) echo "::warning::Known vulnerabilities found in Java dependencies. See this log." ;;
+            *) echo "::warning::The Java dependency scan did NOT complete (exit $code)." ;;
+          esac
+          exit 0
