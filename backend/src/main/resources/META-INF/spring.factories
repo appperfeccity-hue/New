@@ -1,0 +1,2 @@
+org.springframework.context.ApplicationContextInitializer=\
+com.perfeccity.wallcraft.security.internal.configuration.SafeSettingsInitializer

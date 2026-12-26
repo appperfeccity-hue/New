@@ -1,5 +1,7 @@
 # Local development profile: loads sample Product Truth and creates one user per role.
 spring:
+  datasource:
+    password: ${WALLCRAFT_DB_PASSWORD:wallcraft}
   flyway:
     locations: classpath:db/migration,classpath:db/sampledata
 wallcraft:

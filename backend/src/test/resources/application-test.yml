@@ -1,4 +1,6 @@
 spring:
+  datasource:
+    password: only-for-the-test-container
   flyway:
     locations: classpath:db/migration,classpath:db/sampledata
 wallcraft:

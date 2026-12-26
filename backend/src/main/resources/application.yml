@@ -4,7 +4,8 @@ spring:
   datasource:
     url: ${WALLCRAFT_DB_URL:jdbc:postgresql://localhost:5432/wallcraft}
     username: ${WALLCRAFT_DB_USER:wallcraft}
-    password: ${WALLCRAFT_DB_PASSWORD:wallcraft}
+    # No default: the application refuses to start without it (see SafeSettingsInitializer).
+    password: ${WALLCRAFT_DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:

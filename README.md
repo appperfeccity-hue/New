@@ -47,13 +47,15 @@ Open http://localhost:8080 and sign in with one of the development users:
 
 The `dev` profile loads sample SKUs (`db/sampledata`) and creates these users. Do not use the `dev` profile in production.
 
+Without the `dev` profile the application counts as production. It refuses to start when the database password, the storage secret or an initial user's password is missing or a known default, or when the database still contains these development users with their public passwords.
+
 ## Local development
 
 Prerequisites: JDK 21, Maven 3.9, Node 22, and Docker (for PostgreSQL and the integration tests).
 
 ```bash
 # 1. Database
-docker run -d --name wallcraft-pg -p 5432:5432 \
+docker run -d --name wallcraft-pg -p 127.0.0.1:5432:5432 \
   -e POSTGRES_DB=wallcraft -e POSTGRES_USER=wallcraft -e POSTGRES_PASSWORD=wallcraft postgres:16-alpine
 
 # 2. Backend on :8080 (filesystem storage in ./.wallcraft-storage)
@@ -95,7 +97,7 @@ npm run build                 # type-check and production build of library + SPA
 
 | Property / env var | Default | Purpose |
 |---|---|---|
-| `WALLCRAFT_DB_URL` / `_USER` / `_PASSWORD` | `jdbc:postgresql://localhost:5432/wallcraft`, `wallcraft` / `wallcraft` | Database connection |
+| `WALLCRAFT_DB_URL` / `_USER` / `_PASSWORD` | `jdbc:postgresql://localhost:5432/wallcraft`, `wallcraft`, no password (required outside `dev`) | Database connection |
 | `WALLCRAFT_STORAGE_TYPE` | `filesystem` | `filesystem` or `s3` |
 | `WALLCRAFT_STORAGE_ROOT` | `./.wallcraft-storage` | Root folder for filesystem storage |
 | `WALLCRAFT_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PATH_STYLE` | — | S3 / MinIO settings |
