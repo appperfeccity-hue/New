@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Objects;
 
@@ -47,25 +48,38 @@ public class TpsDocumentAssembler {
                 new KeyValue("Source design", r.sourceDesignId() + " — " + text(r.sourceDesignName())),
                 new KeyValue("Source publication reference", r.sourcePublicationReference()),
                 new KeyValue("Actual BOM approved", text(r.approvedBy()) + (r.approvedAt() == null ? "" : " · " + TS.format(r.approvedAt()))),
+                new KeyValue("Actual BOM approval reference", r.approvalReference() == null ? "Not recorded" : r.approvalReference()),
                 new KeyValue("Actual BOM protection reference", r.protectionReference()),
                 new KeyValue("Protected at", TS.format(r.protectedAt())),
+                new KeyValue("Product details", r.productsFixedAtProtection() ? "As fixed when the BOM was protected"
+                        : "As recorded when this document was generated"),
                 new KeyValue("Generated at", TS.format(generatedAt)))));
 
         blocks.add(new Heading("2. Wall layouts and zones (approved project configuration)"));
         for (TpsGenerationRequest.LayoutSpec l : r.layouts()) {
-            // C-03: Zone geometry is drawn exactly as published; actual dimensions are stated, never used to derive
-            // scaled Zone geometry or areas (BR-07, GR-82, governance rule 11).
+            // C-03: Zone geometry is drawn exactly as published; the sizes of this project are stated as the Project module
+            // supplies them, never used here to derive scaled Zone geometry or areas (BR-07, GR-82, governance rule 11).
             List<DrawingPolygon> polygons = l.zones().stream()
                     .map(z -> new DrawingPolygon(z.label(), z.polygon())).toList();
             blocks.add(new Drawing("Layout " + l.label() + " — published design geometry " + mm(l.designWidthMm())
                     + " × " + mm(l.designHeightMm()) + " mm", l.designWidthMm().doubleValue(),
                     l.designHeightMm().doubleValue(), polygons));
+            TpsGenerationRequest.WallSpec w = l.wall();
             blocks.add(new KeyValues(List.of(
-                    new KeyValue("Design dimensions (mm)", mm(l.designWidthMm()) + " × " + mm(l.designHeightMm())),
-                    new KeyValue("Actual site dimensions (mm)", l.actualWidthMm() == null ? "Not recorded"
-                            : mm(l.actualWidthMm()) + " × " + mm(l.actualHeightMm())))));
-            List<List<String>> rows = l.zones().stream().map(z -> List.of(z.label(), sqm(z.areaMm2()))).toList();
-            blocks.add(new Table(List.of("Zone", "Design Zone area (m²)"), rows, new float[]{1, 2}));
+                    new KeyValue("Customer's wall (mm)", w == null ? "Not recorded" : size(w.widthMm(), w.heightMm())),
+                    new KeyValue("Wall the design was drawn for (mm)", w == null ? "Not recorded"
+                            : size(w.publishedWidthMm(), w.publishedHeightMm())),
+                    new KeyValue("Layout size in this project (mm)", l.actualWidthMm() == null ? "Not recorded"
+                            : size(l.actualWidthMm(), l.actualHeightMm())),
+                    new KeyValue("Published layout size (mm)", size(l.designWidthMm(), l.designHeightMm())),
+                    new KeyValue("Layout starts at (mm)", w == null ? "Not recorded"
+                            : exact(w.layoutXMm()) + " from the wall's left edge, " + exact(w.layoutYMm()) + " from the floor"))));
+            List<List<String>> rows = l.zones().stream().map(z -> List.of(z.label(),
+                    z.widthMm() == null ? "As drawn" : drawnSize(z.polygon()),
+                    z.widthMm() != null ? size(z.widthMm(), z.heightMm()) : w == null ? "Not recorded" : "As drawn",
+                    sqm(z.areaMm2()))).toList();
+            blocks.add(new Table(List.of("Zone", "Published size (mm)", "Size in this project (mm)", "Published area (m²)"),
+                    rows, new float[]{1, 2, 2, 1.5f}));
         }
 
         blocks.add(new Heading("3. Actual placements"));
@@ -108,6 +122,22 @@ public class TpsDocumentAssembler {
         return new PdfRenderingApi.PdfDocumentSpec(TpsGenerationApi.OFFICIAL_TITLE,
                 r.configurationDesignId() + " · " + r.projectName() + " · Protection " + r.protectionReference(),
                 blocks, "Perfeccity WallCraft OS · " + documentId + " · " + TpsGenerationApi.OFFICIAL_TITLE);
+    }
+
+    /** Tenths of a millimetre, so that rounded Zone sizes still add up on site. */
+    private static String exact(BigDecimal v) {
+        return v.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    private static String size(BigDecimal width, BigDecimal height) {
+        return exact(width) + " × " + exact(height);
+    }
+
+    /** Published size of a rectangular Zone, read from its corners. */
+    private static String drawnSize(List<double[]> polygon) {
+        DoubleSummaryStatistics x = polygon.stream().mapToDouble(p -> p[0]).summaryStatistics();
+        DoubleSummaryStatistics y = polygon.stream().mapToDouble(p -> p[1]).summaryStatistics();
+        return size(BigDecimal.valueOf(x.getMax() - x.getMin()), BigDecimal.valueOf(y.getMax() - y.getMin()));
     }
 
     private static String mm(BigDecimal v) {

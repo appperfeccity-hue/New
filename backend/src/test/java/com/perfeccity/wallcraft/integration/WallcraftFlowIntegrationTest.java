@@ -435,7 +435,8 @@ class WallcraftFlowIntegrationTest {
         ok(post("/api/project/projects/" + projectId + "/actual-bom/approve"), "consultant", null);
         // AC-04: TPS is refused while APPROVED.
         call(post("/api/project/projects/" + projectId + "/tps"), "consultant", null).andExpect(status().isConflict());
-        project = ok(post("/api/project/projects/" + projectId + "/actual-bom/protect"), "consultant", null);
+        project = ok(post("/api/project/projects/" + projectId + "/actual-bom/protect"), "consultant",
+                FlowFixtures.confirmation("APPR-" + projectId + "-1"));
         assertThat(project.get("actualBomState").asText()).isEqualTo("PROTECTED");
         assertThat(project.get("protectionReference").asText()).startsWith("PROT-" + projectId);
         call(post("/api/project/projects/" + projectId + "/actual-bom/reopen"), "consultant", null)
@@ -457,7 +458,7 @@ class WallcraftFlowIntegrationTest {
         String text = pdfText(pdf);
         // C-03: no scaled Zone geometry or derived actual area; actual dimensions are stated only.
         assertThat(text).doesNotContainIgnoringCase("actual area").doesNotContain("shown proportionally")
-                .contains("Actual site dimensions").contains("3980 × 2790");
+                .contains("Layout size in this project").contains("3980 × 2790");
         // The association is recorded by Project (DR-16).
         assertThat(jdbc.queryForObject("SELECT configuration_design_id FROM project.project_tps_document "
                 + "WHERE tps_document_id = ?", String.class, documentId)).isEqualTo(projectId);

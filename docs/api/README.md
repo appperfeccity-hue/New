@@ -79,7 +79,8 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | POST | `/projects/{id}/actual-bom/preview` | Dry-run the BOM rules |
 | PUT | `/projects/{id}/actual-bom` | Save the Actual BOM (only in `PREPARED`) |
 | GET | `/projects/{id}/actual-bom/variance` | Variance against the Reference BOM |
-| POST | `/projects/{id}/actual-bom/{validate\|approve\|protect\|reopen}` | Lifecycle transitions |
+| POST | `/projects/{id}/actual-bom/{validate\|approve\|protect\|reopen}` | Lifecycle transitions; `protect` needs `{approvalReference, quotationAccepted, paymentVerified}` |
+| GET | `/projects/{id}/quotation-list` | Product list for the quotation as a PDF, without prices (only when approved; otherwise 409) |
 | POST | `/projects/{id}/tps` | Generate a TPS (only when `PROTECTED`; otherwise 409) |
 | GET | `/projects/{id}/tps/{documentId}/content` | TPS PDF |
 

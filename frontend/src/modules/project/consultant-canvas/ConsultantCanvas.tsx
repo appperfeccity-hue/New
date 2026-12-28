@@ -5,6 +5,7 @@ import type {
   ActualBomState, BomCalculationResult, ProductSpecification, ProjectDetail, ProjectLayout, SkuView, VarianceReport,
 } from '../../../shared/types/api';
 import { CheckCard, ColourChoice, FurnitureCard, StateWallCard, WallSizeCard, ZoneSizesCard } from './CustomerWall';
+import { QuotationCard } from './QuotationCard';
 import { BomEditor, type BomRow } from '../../../shared/components/BomEditor';
 import { Wall3D } from '../../../shared/components/Wall3DLazy';
 import { ZoneCanvas } from '../../../shared/components/ZoneCanvas';
@@ -75,11 +76,10 @@ export function ConsultantCanvas() {
       <div className="toolbar">
         {p.allowedActions.includes('VALIDATE') && <button className="btn btn-primary" onClick={() => act(() => api.post(`${base}/actual-bom/validate`), 'Actual BOM validated')}>Validate</button>}
         {p.allowedActions.includes('APPROVE') && <button className="btn btn-primary" onClick={() => act(() => api.post(`${base}/actual-bom/approve`), 'Actual BOM approved')}>Approve</button>}
-        {p.allowedActions.includes('PROTECT') && <button className="btn btn-primary" onClick={() => {
-          if (confirm('Protect the Actual BOM? A protected project is immutable and becomes eligible for TPS generation.'))
-            act(() => api.post(`${base}/actual-bom/protect`), 'Actual BOM protected');
-        }}>Protect</button>}
-        {p.allowedActions.includes('REOPEN') && <button className="btn" onClick={() => act(() => api.post(`${base}/actual-bom/reopen`), 'Reopened for editing')}>Reopen</button>}
+        {p.allowedActions.includes('REOPEN') && <button className="btn" onClick={() => {
+          if (!p.approvalReference || confirm(`Reopen? ${p.approvalReference} is then no longer current, and a quotation made from it is cancelled.`))
+            act(() => api.post(`${base}/actual-bom/reopen`), 'Reopened for editing');
+        }}>Reopen</button>}
         {p.allowedActions.includes('GENERATE_TPS') && <Link className="btn btn-primary" to={`/consultant/projects/${p.configurationDesignId}/pdf`}>Generate TPS</Link>}
         <span className="muted">
           {p.approvedBy && `Approved by ${p.approvedBy} ${fmtDate(p.approvedAt)}. `}
@@ -88,6 +88,7 @@ export function ConsultantCanvas() {
       </div>
       <ProblemAlert error={error ?? skus.error} onClose={() => setError(null)} />
       {notice && <Notice kind="success">{notice}</Notice>}
+      <QuotationCard key={p.approvalReference} base={base} project={p} act={act} />
       {!editable && <Notice kind="info">The project is {p.actualBomState}. {p.actualBomState === 'PROTECTED'
         ? 'Protected projects cannot be changed.' : 'Reopen it to make changes.'}</Notice>}
 

@@ -53,6 +53,17 @@ public class ProjectConfiguration {
     @Column(name = "approved_at")
     private Instant approvedAt;
 
+    /** A new one at every approval; null while not approved. */
+    @Column(name = "approval_reference")
+    private String approvalReference;
+
+    @Column(name = "approval_count", nullable = false)
+    private int approvalCount;
+
+    /** Stated by the person who protected the BOM; null when protected before this was asked. No payment is stored. */
+    @Column(name = "acceptance_and_payment_confirmed")
+    private Boolean acceptanceAndPaymentConfirmed;
+
     @Column(name = "protection_reference")
     private String protectionReference;
 
@@ -140,11 +151,14 @@ public class ProjectConfiguration {
         this.actualBomState = ActualBomState.APPROVED;
         this.approvedBy = user;
         this.approvedAt = Instant.now();
+        this.approvalCount++;
+        this.approvalReference = "APPR-" + configurationDesignId + "-" + approvalCount;
         touch();
     }
 
-    /** The protection decision belongs to Project Truth (BR-56). */
+    /** The protection decision belongs to Project Truth (BR-56). The caller has checked the confirmation. */
     public void protect(String user) {
+        this.acceptanceAndPaymentConfirmed = true;
         this.actualBomState = ActualBomState.PROTECTED;
         this.protectedBy = user;
         this.protectedAt = Instant.now();
@@ -157,6 +171,7 @@ public class ProjectConfiguration {
         this.validatedAt = null;
         this.approvedBy = null;
         this.approvedAt = null;
+        this.approvalReference = null;
         touch();
     }
 
@@ -206,6 +221,14 @@ public class ProjectConfiguration {
 
     public Instant getApprovedAt() {
         return approvedAt;
+    }
+
+    public String getApprovalReference() {
+        return approvalReference;
+    }
+
+    public Boolean getAcceptanceAndPaymentConfirmed() {
+        return acceptanceAndPaymentConfirmed;
     }
 
     public String getProtectionReference() {

@@ -121,7 +121,7 @@ class ProjectPlacementImmutabilityTest {
             }
         }
         assertThat(records).containsExactlyInAnyOrder("CreateProject", "UpdateProject", "StateWall",
-                "EnterWall", "ResizeZones", "ZoneSize", "ChooseColour", "IncludeItem", "CheckFurniture",
+                "EnterWall", "ResizeZones", "ZoneSize", "ChooseColour", "IncludeItem", "CheckFurniture", "ProtectBom",
                 "AddAdaptation", "ActualBomLineCommand");
     }
 
@@ -140,7 +140,7 @@ class ProjectPlacementImmutabilityTest {
         }
         names.put(ProjectPlacement.class, memberNames(ProjectPlacement.class));
 
-        assertThat(names).hasSize(13);
+        assertThat(names).hasSize(14);
         assertThat(names.get(ProjectViews.PlacementDetail.class)).contains("placementId", "skuId", "xMm", "yMm");
         assertThat(names.get(ProjectPlacement.class)).contains("skuId", "xMm", "yMm", "getXMm");
         names.forEach((type, members) -> {

@@ -34,17 +34,20 @@ class TpsDocumentAssemblerTest {
     private static TpsGenerationRequest request() {
         Instant t = Instant.parse("2026-12-04T10:00:00Z");
         return new TpsGenerationRequest("PRJ-00001", "Project", "Site", "Address", "DSN-00001", "Design",
-                "DSN-00001-P1", "consultant", t, "PROT-PRJ-00001-1", t,
+                "DSN-00001-P1", "consultant", t, "APPR-PRJ-00001-1", "PROT-PRJ-00001-1", t,
                 List.of(new TpsGenerationRequest.LayoutSpec("A", BigDecimal.valueOf(4000), BigDecimal.valueOf(2800),
                         BigDecimal.valueOf(3000), BigDecimal.valueOf(2100),
-                        List.of(new TpsGenerationRequest.ZoneSpec("Z1", BigDecimal.valueOf(5_600_000), ZONE)))),
+                        new TpsGenerationRequest.WallSpec(BigDecimal.valueOf(3150), BigDecimal.valueOf(2175),
+                                BigDecimal.valueOf(4200), BigDecimal.valueOf(2900), BigDecimal.valueOf(75), BigDecimal.ZERO),
+                        List.of(new TpsGenerationRequest.ZoneSpec("Z1", BigDecimal.valueOf(5_600_000), ZONE,
+                                new BigDecimal("1500.125"), BigDecimal.valueOf(2100))))),
                 List.of(new TpsGenerationRequest.PlacementSpec("A", "Z1", "WPC-FLUTED-P160-WAL", "Panel", "PRIMARY",
                         "MATT", BigDecimal.valueOf(1000), BigDecimal.valueOf(1400), null)),
                 List.of(new TpsGenerationRequest.BomLineSpec(1, "WPC-FLUTED-P160-WAL", "Panel", "PRIMARY",
                         BigDecimal.TEN, "PCS", null, "A", "Z1", null)),
                 List.of("OBSTRUCTION: switchboard"),
                 List.of(new TpsGenerationRequest.ProductSpec("WPC-FLUTED-P160-WAL", "Panel", "160 × 2800", "WPC",
-                        "MATT", "Clip", null)));
+                        "MATT", "Clip", null)), true);
     }
 
     private final PdfDocumentSpec spec = new TpsDocumentAssembler().assemble("TPS-1", request(), Instant.now());
@@ -117,10 +120,12 @@ class TpsDocumentAssemblerTest {
         List<String> all = texts(spec);
         assertThat(all).noneMatch(t -> t != null && t.toLowerCase(Locale.ROOT).contains("actual area"));
         // The stated actual dimensions are reported as recorded, not used for any derivation.
-        assertThat(all).contains("Actual site dimensions (mm)", "3000 × 2100");
+        assertThat(all).contains("Layout size in this project (mm)", "3000 × 2100", "Customer's wall (mm)", "3150 × 2175",
+                "4200 × 2900", "75 from the wall's left edge, 0 from the floor", "APPR-PRJ-00001-1");
         Table zones = spec.blocks().stream().filter(Table.class::isInstance).map(Table.class::cast)
                 .filter(t -> t.headers().get(0).equals("Zone")).findFirst().orElseThrow();
-        assertThat(zones.headers()).containsExactly("Zone", "Design Zone area (m²)");
-        assertThat(zones.rows()).containsExactly(List.of("Z1", "5.600"));
+        assertThat(zones.headers()).containsExactly("Zone", "Published size (mm)", "Size in this project (mm)",
+                "Published area (m²)");
+        assertThat(zones.rows()).containsExactly(List.of("Z1", "2000 × 2800", "1500.1 × 2100", "5.600"));
     }
 }

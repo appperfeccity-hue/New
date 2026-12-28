@@ -99,7 +99,8 @@ class ProjectConcurrencyIntegrationTest {
             Future<List<MvcResult>> lifecycleFuture = pool.submit(() -> {
                 List<MvcResult> results = new ArrayList<>();
                 for (String step : List.of("validate", "approve", "protect")) {
-                    results.add(fx.call(post("/api/project/projects/" + id + "/actual-bom/" + step), "consultant", null));
+                    results.add(fx.call(post("/api/project/projects/" + id + "/actual-bom/" + step), "consultant",
+                            "protect".equals(step) ? FlowFixtures.confirmation("APPR-" + id + "-1") : null));
                 }
                 return results;
             });

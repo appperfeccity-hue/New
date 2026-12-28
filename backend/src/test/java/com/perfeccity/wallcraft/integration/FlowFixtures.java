@@ -133,6 +133,18 @@ final class FlowFixtures {
                 line(5, d.layoutId(), d.zoneIds().get(2), PRIMARY_ALT, "PRIMARY", 24, "PCS", null, project));
     }
 
+    /** What the person who protects the BOM states, for the quotation made from {@code approvalReference}. */
+    static Map<String, Object> confirmation(String approvalReference) {
+        return Map.of("approvalReference", approvalReference, "quotationAccepted", true, "paymentVerified", true);
+    }
+
+    /** Validates, approves and protects the Actual BOM; returns the protected project. */
+    JsonNode protect(String project, String user) throws Exception {
+        ok(post(project + "/actual-bom/validate"), user, null);
+        String reference = ok(post(project + "/actual-bom/approve"), user, null).get("approvalReference").asText();
+        return ok(post(project + "/actual-bom/protect"), user, confirmation(reference));
+    }
+
     /** A PREPARED project owned by {@code user}: Reference BOM copied, customer's wall as large as the published one. */
     String preparedProject(String user, Published design) throws Exception {
         JsonNode p = ok(post("/api/project/projects"), user, projectRequest(design.designId(), true));
