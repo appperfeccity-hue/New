@@ -18,7 +18,7 @@ class PersistenceOwnershipTest {
 
     private static final Map<String, String> OWNER = Map.of(
             "V1__", "security", "V2__", "product", "V3__", "design", "V4__", "project", "V5__", "tps", "V6__", "tps",
-            "V100__", "product");
+            "V7__", "design", "V100__", "product");
     private static final Pattern SCHEMA_REF = Pattern.compile("\\b(security|product|design|project|tps|bomcalculation|infrastructure)\\.[a-z_]+");
 
     @Test
