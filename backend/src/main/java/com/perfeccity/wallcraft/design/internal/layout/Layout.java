@@ -11,6 +11,8 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -78,6 +80,18 @@ public class Layout {
         this.position = position;
         this.widthMm = widthMm;
         this.heightMm = heightMm;
+    }
+
+    /** The same Layout and validated geometry for another design. The DXF is attached separately by the caller. */
+    public Layout copyFor(String newDesignId) {
+        Layout copy = new Layout(newDesignId, label, position, widthMm, heightMm);
+        copy.geometryStatus = geometryStatus;
+        copy.geometryFingerprint = geometryFingerprint;
+        copy.geometryInput = geometryInput == null ? null : new LinkedHashMap<>(geometryInput);
+        copy.geometryStats = geometryStats == null ? null : new LinkedHashMap<>(geometryStats);
+        copy.geometryWarnings = geometryWarnings == null ? null : new ArrayList<>(geometryWarnings);
+        copy.geometryProcessedAt = geometryProcessedAt;
+        return copy;
     }
 
     public void resize(BigDecimal widthMm, BigDecimal heightMm) {

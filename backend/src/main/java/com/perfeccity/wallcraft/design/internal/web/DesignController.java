@@ -45,6 +45,9 @@ class DesignController {
     record UpdateRequest(String name, String description) {
     }
 
+    record CopyRequest(String name) {
+    }
+
     record ResizeRequest(BigDecimal widthMm, BigDecimal heightMm, boolean confirmReset) {
     }
 
@@ -160,6 +163,13 @@ class DesignController {
     DesignViews.DesignDetail publish(@PathVariable String designId) {
         service.publish(designId);
         return query.detail(designId);
+    }
+
+    @PostMapping("/designs/{designId}/copy")
+    @ResponseStatus(HttpStatus.CREATED)
+    DesignViews.DesignDetail copy(@PathVariable String designId, @RequestBody(required = false) CopyRequest r) {
+        return query.detail(service.copy(designId, new DesignCommands.CopyDesign(r == null ? null : r.name()))
+                .getDesignId());
     }
 
     @PostMapping("/designs/{designId}/unpublish")

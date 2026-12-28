@@ -42,7 +42,7 @@ export function DesignLibrary() {
       </Card>
       <Card title={`${rows.length} design(s)`} actions={
         <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option>ALL</option><option>DRAFT</option><option>PUBLISHED</option>
+          <option>ALL</option><option>DRAFT</option><option>PUBLISHED</option><option>UNPUBLISHED</option>
         </select>
       }>
         <table className="table">

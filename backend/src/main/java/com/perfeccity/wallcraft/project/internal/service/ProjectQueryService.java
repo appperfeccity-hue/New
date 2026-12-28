@@ -118,10 +118,12 @@ public class ProjectQueryService implements ProjectQueryApi {
                     r == null ? a.getRequestedAt() : r.generatedAt(), a.getRequestedBy());
         }).toList();
         boolean stillPublished = sourceDesigns
+                .stillPublished(p.getSourceDesignId(), p.getSourcePublicationReference());
+        boolean referenceBomAvailable = sourceDesigns
                 .referenceBom(p.getSourceDesignId(), p.getSourcePublicationReference()).isPresent();
         return new ProjectViews.ProjectDetail(id, p.getName(), p.getSiteName(), p.getSiteAddress(),
                 p.getSourceDesignId(), p.getSourceDesignName(), p.getSourcePublicationReference(), stillPublished,
-                p.getActualBomState().name(), p.getCreatedBy(), p.getCreatedAt(), p.getUpdatedAt(),
+                referenceBomAvailable, p.getActualBomState().name(), p.getCreatedBy(), p.getCreatedAt(), p.getUpdatedAt(),
                 p.getValidatedAt(), p.getApprovedBy(), p.getApprovedAt(), p.getProtectedBy(), p.getProtectedAt(),
                 p.getProtectionReference(), layoutViews, adaptationViews, bom, tpsViews, allowedActions(p.getActualBomState()));
     }

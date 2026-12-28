@@ -215,11 +215,11 @@ class DesignPublicationConcurrencyIntegrationTest {
         assertConflict(r.second(), "ALREADY_PUBLISHED");
         assertPublishedOnce(design());
 
-        // The normal lifecycle still issues a new reference for a new publication (never P1 again).
+        // Offering a withdrawn design again is the same, unchanged publication: P1, issued once.
         fx.ok(post(base + "/unpublish"), "designer", null);
         JsonNode republished = body(publish());
-        assertThat(republished.get("publicationReference").asText()).isEqualTo(draft.designId() + "-P2");
-        assertThat(republished.get("publicationCount").asInt()).isEqualTo(2);
+        assertThat(republished.get("publicationReference").asText()).isEqualTo(draft.designId() + "-P1");
+        assertThat(republished.get("publicationCount").asInt()).isEqualTo(1);
     }
 
     // ------------------------------------------------------------------ helpers

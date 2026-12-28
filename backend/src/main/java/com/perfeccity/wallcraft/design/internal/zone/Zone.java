@@ -67,6 +67,11 @@ public class Zone {
         this.adjacentFaces = List.copyOf(adjacentFaces);
     }
 
+    /** The same Zone for the matching Layout of another design. */
+    public Zone copyFor(Long newLayoutId) {
+        return new Zone(newLayoutId, faceIndex, label, areaMm2, centroidX, centroidY, polygon, adjacentFaces);
+    }
+
     public Long getZoneId() {
         return zoneId;
     }

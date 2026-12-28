@@ -18,6 +18,10 @@ public final class DesignCommands {
     public record UpdateDesign(String name, String description) {
     }
 
+    /** Copy of a published or withdrawn design; a missing name becomes "&lt;source name&gt; (copy)". */
+    public record CopyDesign(String name) {
+    }
+
     public record ResizeLayout(BigDecimal widthMm, BigDecimal heightMm, boolean confirmReset) {
     }
 
