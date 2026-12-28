@@ -91,10 +91,11 @@ class QuotationAndProtectionIntegrationTest {
             expected += PRIMARY.equals(l.get("skuId").asText()) ? l.get("quantity").asDouble() : 0;
         }
         String list = pdf(project + "/quotation-list");
-        assertThat(list).contains(reference, id, "NO PRICES", "Product code Product Quantity Unit")
-                .containsPattern(PRIMARY + " .*? " + (int) expected + " PCS")
+        assertThat(list).contains(reference, id, "NO PRICES", "Quantity", "Unit")
+                // Table cells are extracted without spaces between them.
+                .containsPattern(PRIMARY + "((?!PCS).)*?" + (int) expected + " ?PCS")
                 .doesNotContain("₹", "GST", "Amount", "Rate", "Discount");
-        assertThat(list.split(PRIMARY + " ", -1)).as("one row for each product").hasSize(2);
+        assertThat(list.split(PRIMARY, -1)).as("one row for each product").hasSize(2);
     }
 
     // ------------------------------------------------------------------ confirmation
