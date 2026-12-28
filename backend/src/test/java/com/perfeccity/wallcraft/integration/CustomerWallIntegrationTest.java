@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -99,9 +100,10 @@ class CustomerWallIntegrationTest {
         assertThat(l.get("actualHeightMm").asDouble()).isEqualTo(before.get("designHeightMm").asDouble() * 0.98);
         double sum = 0;
         for (JsonNode z : l.get("zones")) {
-            sum += z.get("widthMm").asDouble();
+            sum += z.get("widthMm").asDouble() * z.get("heightMm").asDouble();
         }
-        assertThat(sum).isCloseTo(l.get("actualWidthMm").asDouble(), org.assertj.core.data.Offset.offset(0.01));
+        assertThat(sum).as("the zones still cover the layout")
+                .isCloseTo(l.get("actualWidthMm").asDouble() * l.get("actualHeightMm").asDouble(), Offset.offset(10.0));
         assertThat(fx.call(put(project + "/layouts/" + design.layoutId() + "/dimensions"), "consultant",
                 Map.of("actualWidthMm", 3000, "actualHeightMm", 2000)).getResponse().getStatus()).isIn(404, 405);
         rejected(fx.call(put(wall()), "consultant", Map.of("wallWidthMm", 0, "wallHeightMm", 2900)), "WALL_INVALID", "above 0");
@@ -109,21 +111,22 @@ class CustomerWallIntegrationTest {
 
     @Test
     void zonesMustFillTheLayoutAndStayWithinTheirLimits() throws Exception {
-        List<Map<String, Object>> sizes = sizes();
-        double first = (double) sizes.get(0).get("widthMm");
-        double second = (double) sizes.get(1).get("widthMm");
+        // The fixture has one Zone of full height and, beside it, two of equal width above each other.
+        double tall = sizes().stream().mapToDouble(z -> (double) z.get("heightMm")).max().orElseThrow();
+        double column = sizes().stream().filter(z -> (double) z.get("heightMm") == tall)
+                .mapToDouble(z -> (double) z.get("widthMm")).findFirst().orElseThrow();
 
-        sizes.get(0).put("widthMm", first - 50);
+        List<Map<String, Object>> sizes = moveDivider(tall, 50, 0);
         finds(resize(sizes), "ZONES_DO_NOT_FILL");
         rejected(fx.call(post(project + "/actual-bom/validate"), "consultant", null), "ACTUAL_BOM_INVALID", "gap or an overlap");
+        assertThat(codes(resize(moveDivider(tall, 0, 50)))).contains("ZONES_DO_NOT_FILL");
+        assertThat(codes(resize(moveDivider(tall, -50, 0)))).contains("ZONES_DO_NOT_FILL");
 
-        sizes.get(1).put("widthMm", second + 50);
-        JsonNode p = resize(sizes);
-        assertThat(codes(p)).containsExactly("FURNITURE_NOT_CHECKED");
+        assertThat(codes(resize(moveDivider(tall, 0, 0)))).as("back to a filled layout").isEmpty();
+        assertThat(codes(resize(moveDivider(tall, 50, 50)))).containsExactly("FURNITURE_NOT_CHECKED");
 
-        sizes.get(0).put("widthMm", first * 0.7);
-        sizes.get(1).put("widthMm", second + first * 0.3);
-        finds(resize(sizes), "ZONE_OUTSIDE_LIMITS");
+        JsonNode tooNarrow = resize(moveDivider(tall, column * 0.3, column * 0.3));
+        assertThat(codes(tooNarrow)).contains("ZONE_OUTSIDE_LIMITS").doesNotContain("ZONES_DO_NOT_FILL");
 
         rejected(fx.call(put(zones()), "consultant", Map.of("zones", sizes.subList(0, 2))), "ZONES_INVALID", "one size for each");
     }
@@ -288,6 +291,15 @@ class CustomerWallIntegrationTest {
             out.add(size);
         }
         return out;
+    }
+
+    /** The published sizes, with the full-height Zone narrower and the other two wider by the given amounts. */
+    private List<Map<String, Object>> moveDivider(double tall, double narrower, double wider) throws Exception {
+        enterWall(1, 1);
+        List<Map<String, Object>> sizes = sizes();
+        sizes.forEach(z -> z.merge("widthMm", (double) z.get("heightMm") == tall ? -narrower : wider,
+                (a, b) -> (double) a + (double) b));
+        return sizes;
     }
 
     private JsonNode resize(List<Map<String, Object>> sizes) throws Exception {
