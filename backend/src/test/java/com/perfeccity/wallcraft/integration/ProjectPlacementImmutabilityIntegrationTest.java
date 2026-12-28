@@ -231,7 +231,8 @@ class ProjectPlacementImmutabilityIntegrationTest {
         check.after("validate");
         fx.ok(post(base + "/actual-bom/approve"), OWNER, null);
         check.after("approve");
-        fx.ok(post(base + "/actual-bom/protect"), OWNER, null);
+        fx.ok(post(base + "/actual-bom/protect"), OWNER, FlowFixtures.confirmation(
+                fx.ok(get(base), OWNER, null).get("approvalReference").asText()));
         check.after("protect");
         String documentId = fx.ok(post(base + "/tps"), OWNER, null).get("documentId").asText();
         check.after("generate TPS");

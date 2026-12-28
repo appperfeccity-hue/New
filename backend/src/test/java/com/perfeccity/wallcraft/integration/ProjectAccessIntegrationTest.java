@@ -83,7 +83,9 @@ class ProjectAccessIntegrationTest {
         add(prepared, bodies, "variance", get(base + "/actual-bom/variance"), null);
         add(prepared, bodies, "validate", post(base + "/actual-bom/validate"), null);
         add(prepared, bodies, "approve", post(base + "/actual-bom/approve"), null);
-        add(prepared, bodies, "protect", post(base + "/actual-bom/protect"), null);
+        add(prepared, bodies, "protect", post(base + "/actual-bom/protect"),
+                FlowFixtures.confirmation("APPR-" + id + "-1"));
+        add(prepared, bodies, "quotation list", get(base + "/quotation-list"), null);
         add(prepared, bodies, "reopen", post(base + "/actual-bom/reopen"), null);
         add(prepared, bodies, "generate TPS", post(base + "/tps"), null);
         String before = content(fx.ok(get(base), OWNER, null));
@@ -93,9 +95,7 @@ class ProjectAccessIntegrationTest {
         assertThat(content(fx.ok(get(base), OWNER, null))).isEqualTo(before);
 
         // The owner completes the lifecycle and generates a TPS.
-        for (String step : List.of("validate", "approve", "protect")) {
-            fx.ok(post(base + "/actual-bom/" + step), OWNER, null);
-        }
+        fx.protect(base, OWNER);
         String documentId = fx.ok(post(base + "/tps"), OWNER, null).get("documentId").asText();
         MvcResult own = fx.call(get(base + "/tps/" + documentId + "/content"), OWNER, null);
         assertThat(own.getResponse().getStatus()).isEqualTo(200);

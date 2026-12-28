@@ -146,8 +146,17 @@ class ProjectController {
     }
 
     @PostMapping("/projects/{id}/actual-bom/protect")
-    ProjectViews.ProjectDetail protect(@PathVariable String id) {
-        return query.detail(service.protect(id));
+    ProjectViews.ProjectDetail protect(@PathVariable String id,
+                                       @RequestBody(required = false) ProjectCommands.ProtectBom c) {
+        return query.detail(service.protect(id, c));
+    }
+
+    @GetMapping(value = "/projects/{id}/quotation-list")
+    ResponseEntity<byte[]> quotationList(@PathVariable String id) {
+        byte[] content = service.quotationList(id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + id + "-quotation-list.pdf\"")
+                .contentType(MediaType.APPLICATION_PDF).body(content);
     }
 
     @PostMapping("/projects/{id}/actual-bom/reopen")

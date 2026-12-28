@@ -19,13 +19,15 @@ public record TpsGenerationRequest(
         String sourcePublicationReference,
         String approvedBy,
         Instant approvedAt,
+        String approvalReference,
         String protectionReference,
         Instant protectedAt,
         List<LayoutSpec> layouts,
         List<PlacementSpec> placements,
         List<BomLineSpec> protectedBom,
         List<String> siteAdaptations,
-        List<ProductSpec> products) {
+        List<ProductSpec> products,
+        boolean productsFixedAtProtection) {
 
     public TpsGenerationRequest {
         layouts = List.copyOf(layouts);
@@ -35,15 +37,23 @@ public record TpsGenerationRequest(
         products = List.copyOf(products);
     }
 
-    /** Approved project configuration of one wall Layout; zone polygons are in design millimetres. */
+    /** Approved project configuration of one wall Layout; zone polygons are in design millimetres. {@code wall} may be null. */
     public record LayoutSpec(String label, BigDecimal designWidthMm, BigDecimal designHeightMm,
-                             BigDecimal actualWidthMm, BigDecimal actualHeightMm, List<ZoneSpec> zones) {
+                             BigDecimal actualWidthMm, BigDecimal actualHeightMm, WallSpec wall,
+                             List<ZoneSpec> zones) {
         public LayoutSpec {
             zones = List.copyOf(zones);
         }
     }
 
-    public record ZoneSpec(String label, BigDecimal areaMm2, List<double[]> polygon) {
+    /** The customer's wall beside the wall the design was drawn for, and where the Layout starts on the customer's wall. */
+    public record WallSpec(BigDecimal widthMm, BigDecimal heightMm, BigDecimal publishedWidthMm,
+                           BigDecimal publishedHeightMm, BigDecimal layoutXMm, BigDecimal layoutYMm) {
+    }
+
+    /** {@code widthMm} and {@code heightMm}: size in this project; null for a Zone that is not rectangular. */
+    public record ZoneSpec(String label, BigDecimal areaMm2, List<double[]> polygon, BigDecimal widthMm,
+                           BigDecimal heightMm) {
         public ZoneSpec {
             polygon = List.copyOf(polygon);
         }

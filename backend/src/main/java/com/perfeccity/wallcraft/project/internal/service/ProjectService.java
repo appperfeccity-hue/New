@@ -3,6 +3,7 @@ package com.perfeccity.wallcraft.project.internal.service;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult;
 import com.perfeccity.wallcraft.design.api.PublishedDesignApi;
 import com.perfeccity.wallcraft.design.api.ReferenceBomApi;
+import com.perfeccity.wallcraft.infrastructure.api.PdfRenderingApi;
 import com.perfeccity.wallcraft.product.api.ProductQueryApi;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
 import com.perfeccity.wallcraft.project.internal.actualbom.ActualBomLine;
@@ -19,15 +20,18 @@ import com.perfeccity.wallcraft.project.internal.persistence.ProjectTpsDocumentR
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectColourRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectWallItemRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectZoneRepository;
+import com.perfeccity.wallcraft.project.internal.persistence.ProtectedProductRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.SiteAdaptationRepository;
 import com.perfeccity.wallcraft.project.internal.placement.ActualPlacementRules;
 import com.perfeccity.wallcraft.project.internal.check.ProjectCheck;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectColour;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectPlacement;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectWallItem;
+import com.perfeccity.wallcraft.project.internal.quotation.QuotationList;
 import com.perfeccity.wallcraft.project.internal.source.ProjectZone;
 import com.perfeccity.wallcraft.project.internal.source.SourceDesignResolver;
 import com.perfeccity.wallcraft.project.internal.tpsassociation.ProjectTpsDocument;
+import com.perfeccity.wallcraft.project.internal.tpsassociation.ProtectedProduct;
 import com.perfeccity.wallcraft.project.internal.tpsassociation.TpsRequestFactory;
 import com.perfeccity.wallcraft.tps.api.TpsDocumentReference;
 import com.perfeccity.wallcraft.tps.api.TpsGenerationApi;
@@ -37,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -65,13 +70,16 @@ public class ProjectService {
     private final ProductQueryApi products;
     private final ActualBomValidation bomValidation;
     private final TpsGenerationApi tps;
+    private final ProtectedProductRepository protectedProducts;
+    private final PdfRenderingApi pdf;
 
     public ProjectService(ProjectConfigurationRepository projects, ProjectLayoutRepository layouts,
                           ProjectZoneRepository zones, ProjectPlacementRepository placements,
                           ProjectWallItemRepository wallItems, ProjectColourRepository colours, ProjectCheck check,
                           SiteAdaptationRepository adaptations, ActualBomLineRepository bomLines,
                           ProjectTpsDocumentRepository tpsDocuments, SourceDesignResolver sourceDesigns,
-                          ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps) {
+                          ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps,
+                          ProtectedProductRepository protectedProducts, PdfRenderingApi pdf) {
         this.projects = projects;
         this.layouts = layouts;
         this.zones = zones;
@@ -86,6 +94,8 @@ public class ProjectService {
         this.products = products;
         this.bomValidation = bomValidation;
         this.tps = tps;
+        this.protectedProducts = protectedProducts;
+        this.pdf = pdf;
     }
 
     // ------------------------------------------------------------------ instantiation
@@ -441,10 +451,37 @@ public class ProjectService {
         return p;
     }
 
-    /** PROTECT — the protection decision belongs to Project Truth (BR-56). */
-    public ProjectConfiguration protect(String id) {
+    /**
+     * PROTECT — the protection decision belongs to Project Truth (BR-56). It follows the customer's acceptance of the
+     * quotation and a verified payment (decision 2), which the person protecting confirms. The product details of the TPS are
+     * fixed here.
+     */
+    public ProjectConfiguration protect(String id, ProjectCommands.ProtectBom c) {
         ProjectConfiguration p = getForUpdate(id);
         requireState(p, ActualBomState.APPROVED, "protect");
+        List<String> v = new ArrayList<>();
+        if (c == null || !c.quotationAccepted()) {
+            v.add("Confirm that the customer accepted the quotation");
+        }
+        if (c == null || !c.paymentVerified()) {
+            v.add("Confirm that the payment was verified");
+        }
+        if (c == null || c.approvalReference() == null || c.approvalReference().isBlank()) {
+            v.add("Enter the approval reference stated in the accepted quotation");
+        } else if (!c.approvalReference().trim().equals(p.getApprovalReference())) {
+            v.add("The quotation was made from " + c.approvalReference().trim() + ", but the current approval is "
+                    + p.getApprovalReference() + "; that quotation is cancelled");
+        }
+        if (!v.isEmpty()) {
+            throw ProjectProblem.rejected("CONFIRMATION_REQUIRED", "The Actual BOM was not protected", v);
+        }
+        Used used = used(id);
+        Map<String, ProductSpecification> specs = products.getProducts(used.skuIds());
+        if (!specs.keySet().containsAll(used.skuIds())) {
+            throw ProjectProblem.conflict("PRODUCT_UNAVAILABLE", "The details of a product in this project cannot be read");
+        }
+        protectedProducts.saveAll(used.skuIds().stream().sorted().map(sku -> new ProtectedProduct(id, specs.get(sku)))
+                .toList());
         p.protect(currentUser());
         return p;
     }
@@ -483,7 +520,45 @@ public class ProjectService {
         return bomValidation.compare(refInputs, actInputs, specs);
     }
 
+    // ------------------------------------------------------------------ quotation list
+
+    /** The product list for the quotation, for an approved Actual BOM only (contract 5). It is printed, never stored. */
+    @Transactional(readOnly = true)
+    public byte[] quotationList(String id) {
+        ProjectConfiguration p = get(id);
+        if (p.getApprovalReference() == null) {
+            throw ProjectProblem.conflict("NOT_APPROVED", p.getActualBomState() == ActualBomState.PROTECTED
+                    ? "This project was protected before approvals had a reference, so it has no quotation list"
+                    : "Only an approved Actual BOM has a quotation list (current state: " + p.getActualBomState() + ")");
+        }
+        List<ActualBomLine> lines = bomLines.findByConfigurationDesignIdOrderByLineNo(id);
+        Map<String, ProductSpecification> specs = products.getProducts(lines.stream().map(ActualBomLine::getSkuId)
+                .collect(Collectors.toSet()));
+        Map<String, String> names = new HashMap<>();
+        specs.forEach((sku, s) -> names.put(sku, s.name()));
+        protectedProducts.findByConfigurationDesignId(id).forEach(s -> names.put(s.getSkuId(), s.getName()));
+        BomCalculationResult result = bomValidation.calculate("Quotation list " + id, lines.stream()
+                .map(l -> new ActualBomValidation.LineInput(l.getLineNo(), null, null, l.getSkuId(), l.getClassification(),
+                        l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo())).toList(), specs);
+        return pdf.render(QuotationList.document(p, result.totals(), names));
+    }
+
     // ------------------------------------------------------------------ TPS
+
+    /** Products, placements and items that the TPS of a project prints. */
+    private record Used(List<ActualBomLine> lines, List<ProjectPlacement> placements, List<ProjectWallItem> items,
+                        Map<Long, String> skus, Set<String> skuIds) {
+    }
+
+    private Used used(String id) {
+        List<ActualBomLine> lines = bomLines.findByConfigurationDesignIdOrderByLineNo(id);
+        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(id).stream()
+                .filter(ProjectWallItem::isIncluded).toList();
+        Map<Long, String> skus = check.skuByPlacement(id);
+        Set<String> skuIds = Stream.of(lines.stream().map(ActualBomLine::getSkuId), skus.values().stream(),
+                items.stream().map(ProjectWallItem::getSkuId)).flatMap(Function.identity()).collect(Collectors.toSet());
+        return new Used(lines, placements.findByConfigurationDesignIdOrderById(id), items, skus, skuIds);
+    }
 
     /**
      * Submits a protected TPS Generation Request (Project → TPS). The project module verifies protection first
@@ -495,16 +570,20 @@ public class ProjectService {
             throw ProjectProblem.conflict("TPS_NOT_ELIGIBLE",
                     "Only a protected Actual BOM is eligible for TPS generation (current state: " + p.getActualBomState() + ")");
         }
-        List<ActualBomLine> lines = bomLines.findByConfigurationDesignIdOrderByLineNo(id);
-        List<ProjectPlacement> projectPlacements = placements.findByConfigurationDesignIdOrderById(id);
-        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(id).stream()
-                .filter(ProjectWallItem::isIncluded).toList();
-        Map<Long, String> skus = check.skuByPlacement(id);
-        Set<String> skuIds = Stream.of(lines.stream().map(ActualBomLine::getSkuId), skus.values().stream(), items.stream().map(ProjectWallItem::getSkuId))
-                .flatMap(Function.identity()).collect(Collectors.toSet());
-        var request = TpsRequestFactory.build(p, layouts.findByConfigurationDesignIdOrderByLabel(id),
-                zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id), projectPlacements, skus, items,
-                adaptations.findByConfigurationDesignIdOrderById(id), lines, products.getProducts(skuIds));
+        Used used = used(id);
+        Map<String, ProtectedProduct> fixed = protectedProducts.findByConfigurationDesignId(id).stream()
+                .collect(Collectors.toMap(ProtectedProduct::getSkuId, Function.identity()));
+        boolean fixedAtProtection = !fixed.isEmpty();
+        if (!fixedAtProtection) {
+            // Protected before step 5: nothing was fixed then, so the present details are printed and the TPS says so.
+            products.getProducts(used.skuIds()).forEach((sku, spec) -> fixed.put(sku, new ProtectedProduct(id, spec)));
+        }
+        Map<Long, PublishedDesignApi.WallView> publishedWalls = new HashMap<>();
+        sourceDesigns.publication(p.getSourceDesignId(), p.getSourcePublicationReference())
+                .ifPresent(d -> d.layouts().forEach(l -> publishedWalls.put(l.layoutId(), l.wall())));
+        var request = TpsRequestFactory.build(p, layouts.findByConfigurationDesignIdOrderByLabel(id), publishedWalls,
+                zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id), used.placements(), used.skus(),
+                used.items(), adaptations.findByConfigurationDesignIdOrderById(id), used.lines(), fixed, fixedAtProtection);
         TpsDocumentReference reference = tps.generate(request);
         tpsDocuments.save(new ProjectTpsDocument(reference.documentId(), id, p.getProtectionReference(), currentUser()));
         return reference;

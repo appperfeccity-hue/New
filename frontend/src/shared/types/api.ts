@@ -393,6 +393,9 @@ export interface ProjectDetail {
   validatedAt: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
+  /** A new one at every approval; the quotation states it. */
+  approvalReference: string | null;
+  acceptanceAndPaymentConfirmed: boolean | null;
   protectedBy: string | null;
   protectedAt: string | null;
   protectionReference: string | null;

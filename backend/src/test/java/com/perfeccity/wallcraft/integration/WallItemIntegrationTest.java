@@ -87,9 +87,7 @@ class WallItemIntegrationTest {
         assertThat(fx.call(put(project + "/wall-items/" + itemId), "consultant", item(0, 0, true)).getResponse().getStatus())
                 .as("nobody moves furniture in a project").isIn(404, 405);
 
-        for (String step : List.of("validate", "approve", "protect")) {
-            fx.ok(post(project + "/actual-bom/" + step), "consultant", null);
-        }
+        fx.protect(project, "consultant");
         String document = fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asText();
         byte[] pdf = fx.call(get(project + "/tps/" + document + "/content"), "consultant", null).getResponse()
                 .getContentAsByteArray();

@@ -319,9 +319,7 @@ class CustomerWallIntegrationTest {
     }
 
     private void approve() throws Exception {
-        for (String step : List.of("validate", "approve", "protect")) {
-            fx.ok(post(project + "/actual-bom/" + step), "consultant", null);
-        }
+        fx.protect(project, "consultant");
     }
 
     private String approveAndRead() throws Exception {

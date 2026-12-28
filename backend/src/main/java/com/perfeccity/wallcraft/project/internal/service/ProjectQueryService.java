@@ -163,8 +163,10 @@ public class ProjectQueryService implements ProjectQueryApi {
         return new ProjectViews.ProjectDetail(id, p.getName(), p.getSiteName(), p.getSiteAddress(),
                 p.getSourceDesignId(), p.getSourceDesignName(), p.getSourcePublicationReference(), stillPublished,
                 referenceBomAvailable, p.getActualBomState().name(), p.getCreatedBy(), p.getCreatedAt(), p.getUpdatedAt(),
-                p.getValidatedAt(), p.getApprovedBy(), p.getApprovedAt(), p.getProtectedBy(), p.getProtectedAt(),
-                p.getProtectionReference(), p.getWallPurpose(), p.getWallType(), p.isFurnitureChecked(), findings, layoutViews, adaptationViews, bom, tpsViews, allowedActions(p.getActualBomState()));
+                p.getValidatedAt(), p.getApprovedBy(), p.getApprovedAt(), p.getApprovalReference(), p.getProtectedBy(),
+                p.getProtectedAt(), p.getAcceptanceAndPaymentConfirmed(),
+                p.getProtectionReference(), p.getWallPurpose(), p.getWallType(), p.isFurnitureChecked(), findings,
+                layoutViews, adaptationViews, bom, tpsViews, allowedActions(p.getActualBomState()));
     }
 
     static List<String> allowedActions(ActualBomState s) {

@@ -43,6 +43,14 @@ public final class ProjectCommands {
     public record CheckFurniture(boolean checked) {
     }
 
+    /**
+     * What the person who protects the BOM states.
+     *
+     * @param approvalReference the reference on the quotation that the customer accepted
+     */
+    public record ProtectBom(String approvalReference, boolean quotationAccepted, boolean paymentVerified) {
+    }
+
     public record UpdateProject(String name, String siteName, String siteAddress) {
     }
 
