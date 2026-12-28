@@ -18,7 +18,7 @@ public interface ProductQueryApi {
 
     List<SkuReference> listActiveProducts();
 
-    /** Active SKUs sharing the given SKU's family, category and profile (permitted finish / variant choices). */
+    /** Active SKUs that Admin linked as colours of the same product, including the given SKU. Never read from codes. */
     List<ProductSpecification> findVariantsOf(String skuId);
 
     /** Canonical Parameter Dictionary definitions from the central registry (§13.2). Definitions only. */

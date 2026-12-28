@@ -3,6 +3,7 @@ package com.perfeccity.wallcraft.bomcalculation.internal.validation;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.Classification;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.Line;
+import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.ProductRole;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult.Level;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult.Violation;
 import org.springframework.stereotype.Component;
@@ -26,7 +27,9 @@ import java.util.function.Function;
  *   <li>BR-97: Installation Products are not a fourth class; they may omit a classification.</li>
  *   <li>BR-100/BR-101: valid combinations P, P+O, P+A, P+O+A at Zone, Layout and whole-BOM level.</li>
  *   <li>BR-96: OPTION lines carry the PrimaryAnchorID of their owning PRIMARY; ADD-ON lines are not forced to.</li>
- *   <li>BR-90: at most one Primary SKU per Zone. BR-91: at most 3 Primary SKUs per wall Layout.</li>
+ *   <li>OD-C12: a PRIMARY line has a Product Truth role. A SUPPORTING_PRODUCT line is anchored to a PANEL line in the
+ *       same Zone; a PANEL line carries no anchor.</li>
+ *   <li>BR-90: at most one PANEL line per Zone. BR-91: at most 3 distinct PANEL SKUs per wall Layout.</li>
  * </ul>
  */
 @Component
@@ -88,26 +91,45 @@ public class BomValidator {
                             + " (BR-98)"));
         }
 
-        // BR-96 — PrimaryAnchorID.
+        // OD-C12: a PRIMARY line needs the authoritative Product Truth role; it is never derived from the anchor.
+        boolean primary = line.classification() == Classification.PRIMARY;
+        if (primary && line.productRole() == null && line.permittedClassifications().contains(Classification.PRIMARY)) {
+            v.add(new Violation("PRODUCT_ROLE_REQUIRED", Level.LINE, null, ref, "SKU " + line.skuId()
+                    + " has no Product Role; Admin must assign PANEL or SUPPORTING_PRODUCT before PRIMARY use"));
+        }
+        boolean supporting = primary && line.productRole() == ProductRole.SUPPORTING_PRODUCT;
+
+        // BR-96 — PrimaryAnchorID. Every anchor targets a wall panel (Q-ROLE-1, owner 2026-12-28).
         String anchor = line.primaryAnchorRef();
         if (anchor != null) {
             Line owner = byRef.get(anchor);
-            if (owner == null) {
+            if (isPanel(line)) {
+                v.add(new Violation("PANEL_ANCHORED", Level.LINE, null, ref,
+                        "A wall panel is the owning Primary item and cannot carry a PrimaryAnchorID (G2-R7)"));
+            } else if (owner == null) {
                 v.add(new Violation("ANCHOR_UNKNOWN", Level.LINE, null, ref,
                         "PrimaryAnchorID " + anchor + " does not reference a line in this BOM"));
-            } else if (owner.classification() != Classification.PRIMARY || owner.primaryAnchorRef() != null) {
+            } else if (!isPanel(owner)) {
                 v.add(new Violation("ANCHOR_NOT_PRIMARY", Level.LINE, null, ref,
-                        "PrimaryAnchorID must reference an owning PRIMARY item"));
-            } else if (anchor.equals(ref)) {
-                v.add(new Violation("ANCHOR_SELF", Level.LINE, null, ref, "A line cannot anchor to itself"));
+                        "PrimaryAnchorID must reference a PRIMARY line of a wall panel"));
             } else if (!Objects.equals(owner.layoutRef(), line.layoutRef())) {
                 v.add(new Violation("ANCHOR_SCOPE", Level.LINE, null, ref,
                         "A line and its owning Primary must belong to the same Layout"));
+            } else if (supporting && (line.zoneRef() == null || !line.zoneRef().equals(owner.zoneRef()))) {
+                v.add(new Violation("ANCHOR_SCOPE", Level.LINE, null, ref,
+                        "A supporting product must be in the same Zone as its wall panel (G2-R7)"));
             }
         } else if (line.classification() == Classification.OPTION) {
             v.add(new Violation("ANCHOR_REQUIRED", Level.LINE, null, ref,
                     "An OPTION line must carry the PrimaryAnchorID of its owning Primary item (BR-96a)"));
+        } else if (supporting) {
+            v.add(new Violation("ANCHOR_REQUIRED", Level.LINE, null, ref,
+                    "A supporting product must carry the PrimaryAnchorID of its wall panel (BR-96a, G2-R7)"));
         }
+    }
+
+    private static boolean isPanel(Line line) {
+        return line.classification() == Classification.PRIMARY && line.productRole() == ProductRole.PANEL;
     }
 
     private void checkCombination(List<Line> lines, Level level, Function<Line, String> scope, List<Violation> v) {
@@ -132,9 +154,9 @@ public class BomValidator {
     }
 
     private void checkPrimaryCounts(BomCalculationRequest request, List<Violation> v) {
-        // Owning Primary items are PRIMARY lines without an anchor; anchored PRIMARY lines are child items.
+        // OD-C12 decision 4: only PANEL-role lines count, by their Product Truth role and never by their anchor.
         List<Line> primaries = request.lines().stream()
-                .filter(l -> l.classification() == Classification.PRIMARY && l.primaryAnchorRef() == null)
+                .filter(BomValidator::isPanel)
                 .toList();
         // OD-Q33 (BOM extension): one Zone → one owning PRIMARY BOM line, counted by lines, not by skuId. The line
         // may carry any explicit quantity; several items of the same Primary SKU are one line with a larger quantity.

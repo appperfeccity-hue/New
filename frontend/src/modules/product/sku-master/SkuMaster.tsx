@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../../shared/api/client';
-import type { MasterType, MasterView, SkuStatus, SkuView } from '../../../shared/types/api';
+import type { MasterType, MasterView, ProductSpecification, SkuStatus, SkuView } from '../../../shared/types/api';
 import { Badge, Card, ProblemAlert, fmtNum, useLoad } from '../../../shared/components/ui';
 
 /** Screen 1 — SKU Master (Product Truth, Admin). */
@@ -45,7 +45,7 @@ export function SkuMaster() {
       }>
         <table className="table">
           <thead>
-            <tr><th /><th>SKU ID</th><th>Name</th><th>Size (W×H×T mm)</th><th>Unit</th><th>Classes</th><th>Status</th><th /></tr>
+            <tr><th /><th>SKU ID</th><th>Name</th><th>Size (W×H×T mm)</th><th>Unit</th><th>Classes</th><th>To complete</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
             {rows.map(({ specification: p }) => (
@@ -56,6 +56,7 @@ export function SkuMaster() {
                 <td>{fmtNum(p.widthMm)} × {fmtNum(p.heightMm)} × {fmtNum(p.thicknessMm, 1)}</td>
                 <td>{p.unitOfMeasure}</td>
                 <td>{p.installationProduct ? <em>Installation</em> : p.permittedClassifications.join(', ')}</td>
+                <td>{missingFacts(p).join(', ') || '—'}</td>
                 <td><Badge value={p.status} /></td>
                 <td onClick={(e) => e.stopPropagation()} className="nowrap">
                   {p.status === 'ACTIVE' && <button className="btn btn-sm" onClick={() => act(() =>
@@ -74,6 +75,14 @@ export function SkuMaster() {
       <MasterData />
     </div>
   );
+}
+
+/** Facts a design needs before it can be published with this product. */
+function missingFacts(p: ProductSpecification): string[] {
+  const out: string[] = [];
+  if (p.permittedClassifications.includes('PRIMARY') && !p.primaryRole) out.push('Product Role');
+  if (p.permittedClassifications.includes('ADD_ON') && !p.clearance) out.push('Clearance');
+  return out;
 }
 
 function MasterData() {

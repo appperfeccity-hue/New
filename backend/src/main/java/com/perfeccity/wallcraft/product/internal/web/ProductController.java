@@ -1,6 +1,8 @@
 package com.perfeccity.wallcraft.product.internal.web;
 
+import com.perfeccity.wallcraft.product.api.ProductClearance;
 import com.perfeccity.wallcraft.product.api.ProductQueryApi;
+import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
 import com.perfeccity.wallcraft.product.internal.persistence.MasterRecord;
@@ -54,16 +56,19 @@ class ProductController {
                       String description, BigDecimal widthMm, BigDecimal heightMm, BigDecimal thicknessMm,
                       BigDecimal coverageSqm, String unitOfMeasure, String finishCode, String colourName,
                       String colourHex, String material, boolean installationProduct,
-                      Set<BomClassification> permittedClassifications, Map<String, String> technicalSpecifications) {
+                      Set<BomClassification> permittedClassifications, Map<String, String> technicalSpecifications,
+                      ProductRole primaryRole, String colourOfSkuId, ProductClearance clearance) {
 
         SkuAttributes attributes() {
             return new SkuAttributes(name, description, widthMm, heightMm, thicknessMm, coverageSqm, unitOfMeasure,
                     finishCode, colourName, colourHex, material, installationProduct, permittedClassifications,
-                    technicalSpecifications);
+                    technicalSpecifications, primaryRole, colourOfSkuId, clearance);
         }
     }
 
-    record SkuView(ProductSpecification specification, boolean hasImage, Instant createdAt, Instant updatedAt) {
+    /** {@code roleLocked}: a published design uses the SKU as PRIMARY, so its role can no longer change. */
+    record SkuView(ProductSpecification specification, boolean hasImage, boolean roleLocked, Instant createdAt,
+                   Instant updatedAt) {
     }
 
     record StatusRequest(SkuStatus status) {
@@ -80,7 +85,9 @@ class ProductController {
 
     @GetMapping("/skus")
     List<SkuView> listSkus() {
-        return skuService.list().stream().map(this::view).toList();
+        List<Sku> all = skuService.list();
+        Set<String> locked = skuService.lockedRoles(all.stream().map(Sku::getSkuId).toList());
+        return all.stream().map(s -> view(s, locked.contains(s.getSkuId()))).toList();
     }
 
     @GetMapping("/skus/{skuId}")
@@ -151,7 +158,12 @@ class ProductController {
     }
 
     private SkuView view(Sku sku) {
-        return new SkuView(query.toSpecification(sku), sku.getImageKey() != null, sku.getCreatedAt(), sku.getUpdatedAt());
+        return view(sku, !skuService.lockedRoles(List.of(sku.getSkuId())).isEmpty());
+    }
+
+    private SkuView view(Sku sku, boolean roleLocked) {
+        return new SkuView(query.toSpecification(sku), sku.getImageKey() != null, roleLocked, sku.getCreatedAt(),
+                sku.getUpdatedAt());
     }
 
     private static MasterType masterType(String type) {

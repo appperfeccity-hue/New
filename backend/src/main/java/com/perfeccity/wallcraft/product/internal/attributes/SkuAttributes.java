@@ -1,5 +1,7 @@
 package com.perfeccity.wallcraft.product.internal.attributes;
 
+import com.perfeccity.wallcraft.product.api.ProductClearance;
+import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
 
 import java.math.BigDecimal;
@@ -21,10 +23,14 @@ public record SkuAttributes(
         String material,
         boolean installationProduct,
         Set<BomClassification> permittedClassifications,
-        Map<String, String> technicalSpecifications) {
+        Map<String, String> technicalSpecifications,
+        ProductRole primaryRole,
+        String colourOfSkuId,
+        ProductClearance clearance) {
 
     public SkuAttributes {
         permittedClassifications = permittedClassifications == null ? Set.of() : Set.copyOf(permittedClassifications);
         technicalSpecifications = technicalSpecifications == null ? Map.of() : Map.copyOf(technicalSpecifications);
+        colourOfSkuId = colourOfSkuId == null || colourOfSkuId.isBlank() ? null : colourOfSkuId.trim();
     }
 }

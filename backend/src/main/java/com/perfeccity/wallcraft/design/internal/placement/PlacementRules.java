@@ -1,5 +1,7 @@
 package com.perfeccity.wallcraft.design.internal.placement;
 
+import com.perfeccity.wallcraft.product.api.ProductRole;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -16,6 +18,7 @@ import java.util.TreeMap;
  *   <li>The same Primary {@code skuId} may be reused across Zones (BR-92, OD-Q33).</li>
  * </ul>
  * The one-placement-per-Zone limit and the three-distinct-{@code skuId} limit are separate validations.
+ * Connectors and trims (SUPPORTING_PRODUCT) may be placed in a Zone but do not count and do not complete it.
  * Validation level A (placement) uses {@link #check}; level B (publication) also uses {@link #completeness}.
  */
 public final class PlacementRules {
@@ -25,7 +28,13 @@ public final class PlacementRules {
     private PlacementRules() {
     }
 
-    public record PlacementFact(String layoutLabel, String zoneLabel, String skuId, String classification) {
+    public record PlacementFact(String layoutLabel, String zoneLabel, String skuId, String classification,
+                                ProductRole role) {
+
+        /** Only PANEL-role SKUs are geometric Primary placements (OD-C12 decision 5, G2-R6). */
+        boolean panel() {
+            return "PRIMARY".equals(classification) && role == ProductRole.PANEL;
+        }
     }
 
     public record ZoneKey(String layoutLabel, String zoneLabel) {
@@ -36,7 +45,7 @@ public final class PlacementRules {
         Map<String, Integer> zonePrimaries = new TreeMap<>();
         Map<String, Set<String>> layoutDistinct = new TreeMap<>();
         for (PlacementFact p : placements) {
-            if (!"PRIMARY".equals(p.classification())) {
+            if (!p.panel()) {
                 continue;
             }
             zonePrimaries.merge(p.layoutLabel() + "/" + p.zoneLabel(), 1, Integer::sum);
@@ -62,7 +71,7 @@ public final class PlacementRules {
     public static List<String> completeness(List<ZoneKey> zones, List<PlacementFact> placements) {
         Set<String> withPrimary = new HashSet<>();
         for (PlacementFact p : placements) {
-            if ("PRIMARY".equals(p.classification())) {
+            if (p.panel()) {
                 withPrimary.add(p.layoutLabel() + "/" + p.zoneLabel());
             }
         }

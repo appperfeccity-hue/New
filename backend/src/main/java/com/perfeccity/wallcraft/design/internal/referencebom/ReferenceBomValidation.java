@@ -50,6 +50,8 @@ public class ReferenceBomValidation {
                     spec != null && spec.installationProduct(),
                     spec == null ? java.util.Set.of() : spec.permittedClassifications().stream()
                             .map(p -> BomCalculationRequest.Classification.valueOf(p.name())).collect(Collectors.toSet()),
+                    spec == null || spec.primaryRole() == null ? null
+                            : BomCalculationRequest.ProductRole.valueOf(spec.primaryRole().name()),
                     l.quantity(), l.unit(), l.layoutLabel(), l.zoneLabel(),
                     l.primaryAnchorLineNo() == null ? null : String.valueOf(l.primaryAnchorLineNo()));
         }).toList();

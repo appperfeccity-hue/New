@@ -26,7 +26,7 @@ public class SkuAssociationValidator {
         return products.getProducts(skuIds);
     }
 
-    /** A referenced SKU must exist, be ACTIVE, and permit the classification used (BR-98). */
+    /** A referenced SKU must exist, be ACTIVE, permit the classification used (BR-98) and, for PRIMARY, have a role. */
     public void check(String context, String skuId, String classification, Map<String, ProductSpecification> specs,
                       List<String> violations) {
         ProductSpecification spec = specs.get(skuId);
@@ -43,6 +43,9 @@ public class SkuAssociationValidator {
                 violations.add(context + ": unknown classification " + classification);
             } else if (!spec.permits(c)) {
                 violations.add(context + ": SKU " + skuId + " is not permitted to carry classification " + c + " (BR-98)");
+            } else if (c == BomClassification.PRIMARY && spec.primaryRole() == null) {
+                violations.add(context + ": SKU " + skuId + " has no Product Role; Admin must assign PANEL or "
+                        + "SUPPORTING_PRODUCT before PRIMARY use (G2-R5)");
             }
         } else if (!spec.installationProduct()) {
             violations.add(context + ": classification is required for SKU " + skuId);

@@ -26,6 +26,8 @@ import com.perfeccity.wallcraft.design.internal.zone.Zone;
 import com.perfeccity.wallcraft.design.internal.zone.ZoneAssociation;
 import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi;
 import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi.StorageOwner;
+import com.perfeccity.wallcraft.product.api.ProductRole;
+import com.perfeccity.wallcraft.product.api.ProductRoleLockApi;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
 import jakarta.persistence.EntityManager;
 import org.springframework.security.core.Authentication;
@@ -42,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -50,6 +53,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class DesignService {
 
+    private static final String PRIMARY = "PRIMARY";
+    private static final String ADD_ON = "ADD_ON";
     private static final int NAME_MAX = 200;
     private static final String COPY_SUFFIX = " (copy)";
     private static final BigDecimal DEFAULT_WIDTH = BigDecimal.valueOf(4000);
@@ -65,12 +70,13 @@ public class DesignService {
     private final ObjectStorageApi storage;
     private final SkuAssociationValidator skuValidator;
     private final ReferenceBomValidation bomValidation;
+    private final ProductRoleLockApi roleLocks;
     private final EntityManager em;
 
     public DesignService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
                          PlacementRepository placements, ReferenceBomLineRepository bomLines, GeometryEngine engine,
                          DxfParser dxfParser, ObjectStorageApi storage, SkuAssociationValidator skuValidator,
-                         ReferenceBomValidation bomValidation, EntityManager em) {
+                         ReferenceBomValidation bomValidation, ProductRoleLockApi roleLocks, EntityManager em) {
         this.designs = designs;
         this.layouts = layouts;
         this.zones = zones;
@@ -81,6 +87,7 @@ public class DesignService {
         this.storage = storage;
         this.skuValidator = skuValidator;
         this.bomValidation = bomValidation;
+        this.roleLocks = roleLocks;
         this.em = em;
     }
 
@@ -351,7 +358,7 @@ public class DesignService {
             List<PlacementRules.PlacementFact> facts = new ArrayList<>(placementFacts(design, replacing));
             Layout layout = layouts.findById(zone.getLayoutId()).orElseThrow();
             facts.add(new PlacementRules.PlacementFact(layout.getLabel(), zone.getLabel(), candidate.getSkuId(),
-                    candidate.getClassification()));
+                    candidate.getClassification(), role(specs, candidate.getSkuId())));
             v.addAll(PlacementRules.check(facts));
         }
         if (!v.isEmpty()) {
@@ -364,13 +371,21 @@ public class DesignService {
                 .collect(Collectors.toMap(Layout::getLayoutId, Function.identity()));
         Map<Long, Zone> zoneById = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(layoutById.keySet()).stream()
                 .collect(Collectors.toMap(Zone::getZoneId, Function.identity()));
-        return placements.findByZoneIdInOrderByPlacementId(zoneById.keySet()).stream()
+        List<Placement> all = placements.findByZoneIdInOrderByPlacementId(zoneById.keySet());
+        Map<String, ProductSpecification> specs = skuValidator.load(all.stream().map(Placement::getSkuId)
+                .collect(Collectors.toSet()));
+        return all.stream()
                 .filter(p -> !p.getPlacementId().equals(excluding))
                 .map(p -> {
                     Zone z = zoneById.get(p.getZoneId());
                     return new PlacementRules.PlacementFact(layoutById.get(z.getLayoutId()).getLabel(), z.getLabel(),
-                            p.getSkuId(), p.getClassification());
+                            p.getSkuId(), p.getClassification(), role(specs, p.getSkuId()));
                 }).toList();
+    }
+
+    private static ProductRole role(Map<String, ProductSpecification> specs, String skuId) {
+        ProductSpecification spec = specs.get(skuId);
+        return spec == null ? null : spec.primaryRole();
     }
 
     static boolean insidePolygon(Zone zone, double x, double y) {
@@ -515,12 +530,37 @@ public class DesignService {
         if (design.getStatus() == DesignStatus.PUBLISHED) {
             throw DesignProblem.conflict("ALREADY_PUBLISHED", "The design is already published");
         }
+        // AB-01: Product locks the roles first, in this transaction, so validation uses roles that can no longer change.
+        // Any refusal below rolls the locks back with the publication.
+        List<String> lockProblems = List.of();
+        try {
+            roleLocks.lockForPublication(primarySkuIds(design));
+        } catch (ProductRoleLockApi.RoleLockRejected e) {
+            lockProblems = e.reasons();
+        }
         List<String> blockers = publicationBlockers(design);
+        if (blockers.isEmpty()) {
+            blockers = lockProblems;
+        }
         if (!blockers.isEmpty()) {
             throw DesignProblem.rejected("PUBLICATION_BLOCKED", "The design cannot be published yet", blockers);
         }
         design.publish();
         return design;
+    }
+
+    /** SKUs the design uses as PRIMARY, in placements or in the Reference BOM (lock scope, ADR-Q1). */
+    private Set<String> primarySkuIds(DesignTemplate design) {
+        Set<Long> layoutIds = layouts.findByDesignIdOrderByPosition(design.getDesignId()).stream()
+                .map(Layout::getLayoutId).collect(Collectors.toSet());
+        Set<Long> zoneIds = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(layoutIds).stream()
+                .map(Zone::getZoneId).collect(Collectors.toSet());
+        Set<String> out = new HashSet<>();
+        placements.findByZoneIdInOrderByPlacementId(zoneIds).stream()
+                .filter(p -> PRIMARY.equals(p.getClassification())).forEach(p -> out.add(p.getSkuId()));
+        bomLines.findByDesignIdOrderByLineNo(design.getDesignId()).stream()
+                .filter(l -> PRIMARY.equals(l.getClassification())).forEach(l -> out.add(l.getSkuId()));
+        return out;
     }
 
     /** Withdraws a design: new projects cannot select it, its content stays locked, existing projects keep it. */
@@ -555,6 +595,17 @@ public class DesignService {
         Map<String, ProductSpecification> specs = skuValidator.load(skuIds);
         for (Placement p : designPlacements) {
             skuValidator.check("Placement " + p.getPlacementId(), p.getSkuId(), p.getClassification(), specs, blockers);
+        }
+        // Contract 1 (C3): an add-on needs a recorded clearance, or a recorded "not needed". Missing is never a pass.
+        Set<String> addOns = new TreeSet<>();
+        designPlacements.stream().filter(p -> ADD_ON.equals(p.getClassification())).forEach(p -> addOns.add(p.getSkuId()));
+        lines.stream().filter(l -> ADD_ON.equals(l.getClassification())).forEach(l -> addOns.add(l.getSkuId()));
+        for (String skuId : addOns) {
+            ProductSpecification spec = specs.get(skuId);
+            if (spec != null && spec.clearance() == null) {
+                blockers.add("Add-on " + skuId + " has no clearance recorded; Admin must enter it, or record that none "
+                        + "is needed");
+            }
         }
         // Level B (OD-Q33): the complete design is re-validated, including Zone completeness.
         List<PlacementRules.PlacementFact> facts = placementFacts(design, null);

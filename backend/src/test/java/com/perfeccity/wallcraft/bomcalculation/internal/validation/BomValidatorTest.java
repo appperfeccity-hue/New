@@ -3,6 +3,7 @@ package com.perfeccity.wallcraft.bomcalculation.internal.validation;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.Classification;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.Line;
+import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationRequest.ProductRole;
 import com.perfeccity.wallcraft.bomcalculation.api.BomCalculationResult.Violation;
 import org.junit.jupiter.api.Test;
 
@@ -18,8 +19,21 @@ class BomValidatorTest {
     private final BomValidator validator = new BomValidator();
 
     private static Line line(String ref, String sku, Classification c, String layout, String zone, String anchor) {
-        return new Line(ref, sku, c, c == null, EnumSet.allOf(Classification.class), BigDecimal.ONE, "PCS",
+        return line(ref, sku, c, c == Classification.PRIMARY ? ProductRole.PANEL : null, layout, zone, anchor);
+    }
+
+    private static Line line(String ref, String sku, Classification c, ProductRole role, String layout, String zone,
+                             String anchor) {
+        return new Line(ref, sku, c, c == null, EnumSet.allOf(Classification.class), role, BigDecimal.ONE, "PCS",
                 layout, zone, anchor);
+    }
+
+    private static Line panel(String ref, String sku, String zone) {
+        return line(ref, sku, Classification.PRIMARY, "A", zone, null);
+    }
+
+    private static Line support(String ref, String sku, String layout, String zone, String anchor) {
+        return line(ref, sku, Classification.PRIMARY, ProductRole.SUPPORTING_PRODUCT, layout, zone, anchor);
     }
 
     private List<String> rules(Line... lines) {
@@ -71,14 +85,14 @@ class BomValidatorTest {
 
     @Test
     void onlyInstallationProductsMayOmitClassification() {
-        Line unclassified = new Line("1", "X", null, false, EnumSet.allOf(Classification.class), BigDecimal.ONE,
-                "PCS", null, null, null);
+        Line unclassified = new Line("1", "X", null, false, EnumSet.allOf(Classification.class), null,
+                BigDecimal.ONE, "PCS", null, null, null);
         assertThat(rules(unclassified)).contains("CLASSIFICATION_REQUIRED");
     }
 
     @Test
     void rejectsClassificationNotPermittedBySku() {
-        Line l = new Line("1", "X", Classification.OPTION, false, EnumSet.of(Classification.PRIMARY), BigDecimal.ONE,
+        Line l = new Line("1", "X", Classification.OPTION, false, EnumSet.of(Classification.PRIMARY), null, BigDecimal.ONE,
                 "PCS", "A", null, null);
         assertThat(rules(l)).contains("CLASSIFICATION_NOT_PERMITTED");
     }
@@ -86,7 +100,7 @@ class BomValidatorTest {
     @Test
     void quantityMustBeExplicitAndPositive() {
         Line l = new Line("1", "P1", Classification.PRIMARY, false, EnumSet.allOf(Classification.class),
-                BigDecimal.ZERO, "PCS", "A", null, null);
+                ProductRole.PANEL, BigDecimal.ZERO, "PCS", "A", null, null);
         assertThat(rules(l)).contains("QUANTITY_EXPLICIT_POSITIVE");
     }
 
@@ -126,17 +140,11 @@ class BomValidatorTest {
         assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null))).isEmpty();
     }
 
-    @Test
-    void anchoredPrimaryChildItemsDoNotCountAsOwningPrimaries() {
-        assertThat(rules(line("1", "P1", Classification.PRIMARY, "A", "Z1", null),
-                line("2", "CONN", Classification.PRIMARY, "A", "Z1", "1"))).doesNotContain("ZONE_PRIMARY_LIMIT");
-    }
-
     // ---- OD-Q33 BOM extension (2026-12-04): one Zone → one Primary placement → one PRIMARY BOM line.
 
     private static Line qty(Line l, int quantity) {
         return new Line(l.lineRef(), l.skuId(), l.classification(), l.installationProduct(),
-                l.permittedClassifications(), BigDecimal.valueOf(quantity), l.unit(), l.layoutRef(), l.zoneRef(),
+                l.permittedClassifications(), l.productRole(), BigDecimal.valueOf(quantity), l.unit(), l.layoutRef(), l.zoneRef(),
                 l.primaryAnchorRef());
     }
 
@@ -200,6 +208,87 @@ class BomValidatorTest {
         void bomValidationDoesNotJudgeZoneCompleteness() {
             // A BOM line set that covers only Z1 of a multi-Zone Layout is not rejected for missing Zones.
             assertThat(rules(line("1", "PANEL-A", Classification.PRIMARY, "A", "Z1", null))).isEmpty();
+        }
+    }
+
+    /** OD-C12: the 15 regression tests required before F-12 can close, plus the owner decisions of 2026-12-28. */
+    @org.junit.jupiter.api.Nested
+    class OdC12ProductRole {
+
+        private final Line panel = panel("1", "PANEL-A", "Z1");
+
+        @Test
+        void t01_onePanelPerZonePasses() {
+            assertThat(rules(panel)).isEmpty();
+        }
+
+        @Test
+        void t02_t03_twoPanelLinesInOneZoneFail() {
+            assertThat(rules(panel, panel("2", "PANEL-A", "Z1"))).containsExactly("ZONE_PRIMARY_LIMIT");
+            assertThat(rules(panel, panel("2", "PANEL-B", "Z1"))).containsExactly("ZONE_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void t04_t05_connectorAndTrimAnchoredToThePanelPass() {
+            assertThat(rules(panel, support("2", "CONN", "A", "Z1", "1"), support("3", "TRIM", "A", "Z1", "1")))
+                    .isEmpty();
+        }
+
+        @Test
+        void t06_panelCarryingAnAnchorFailsAndStillCounts() {
+            // F-12: an anchor must not let a second panel escape the Zone limit.
+            assertThat(rules(panel, line("2", "PANEL-B", Classification.PRIMARY, "A", "Z1", "1")))
+                    .containsExactlyInAnyOrder("PANEL_ANCHORED", "ZONE_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void t07_supportingProductWithoutAnchorFails() {
+            assertThat(rules(panel, support("2", "TRIM", "A", "Z1", null))).containsExactly("ANCHOR_REQUIRED");
+        }
+
+        @Test
+        void t08_supportingProductAnchoredOutsideItsZoneFails() {
+            assertThat(rules(panel, panel("2", "PANEL-A", "Z2"), support("3", "TRIM", "A", "Z2", "1")))
+                    .containsExactly("ANCHOR_SCOPE");
+            assertThat(rules(panel, support("2", "TRIM", "A", null, "1"))).containsExactly("ANCHOR_SCOPE");
+            assertThat(rules(panel, line("2", "PANEL-A", Classification.PRIMARY, "B", "Z1", null),
+                    support("3", "TRIM", "B", "Z1", "1"))).containsExactly("ANCHOR_SCOPE");
+        }
+
+        @Test
+        void t09_t10_anchorToOptionAddOnOrSupportingProductFails() {
+            Line option = line("2", "O1", Classification.OPTION, "A", "Z1", "1");
+            Line addOn = line("3", "A1", Classification.ADD_ON, "A", "Z1", null);
+            assertThat(rules(panel, option, support("4", "TRIM", "A", "Z1", "2"))).containsExactly("ANCHOR_NOT_PRIMARY");
+            assertThat(rules(panel, addOn, support("4", "TRIM", "A", "Z1", "3"))).containsExactly("ANCHOR_NOT_PRIMARY");
+            // Q-ROLE-1 (owner, 2026-12-28): an OPTION line anchors to a wall panel only, never to a trim.
+            assertThat(rules(panel, support("2", "TRIM", "A", "Z1", "1"),
+                    line("3", "O1", Classification.OPTION, "A", "Z1", "2"))).containsExactly("ANCHOR_NOT_PRIMARY");
+        }
+
+        @Test
+        void t11_theProductTruthRoleDecidesWhateverTheSkuIsCalled() {
+            assertThat(rules(panel, panel("2", "ACC-TRIM-T10-BLK", "Z1"))).containsExactly("ZONE_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void t12_samePanelAcrossZonesPasses() {
+            assertThat(rules(panel, panel("2", "PANEL-A", "Z2"))).isEmpty();
+        }
+
+        @Test
+        void t13_t14_onlyPanelsCountTowardsTheLayoutLimit() {
+            Line b = panel("2", "PANEL-B", "Z2");
+            Line c = panel("3", "PANEL-C", "Z3");
+            assertThat(rules(panel, b, c, support("4", "TRIM-1", "A", "Z1", "1"), support("5", "TRIM-2", "A", "Z2", "2"),
+                    support("6", "CONN", "A", "Z3", "3"))).isEmpty();
+            assertThat(rules(panel, b, c, panel("4", "PANEL-D", "Z4"))).containsExactly("LAYOUT_PRIMARY_LIMIT");
+        }
+
+        @Test
+        void aPrimaryLineWithoutARoleFailsAndIsNotGivenOne() {
+            assertThat(rules(line("1", "NEW", Classification.PRIMARY, null, "A", "Z1", null)))
+                    .containsExactly("PRODUCT_ROLE_REQUIRED");
         }
     }
 }

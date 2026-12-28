@@ -1,5 +1,7 @@
 package com.perfeccity.wallcraft.product.internal.sku;
 
+import com.perfeccity.wallcraft.product.api.ProductClearance;
+import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
 import com.perfeccity.wallcraft.product.internal.attributes.SkuAttributes;
 import jakarta.persistence.CollectionTable;
@@ -97,6 +99,34 @@ public class Sku {
     @Column(name = "technical_specifications", columnDefinition = "jsonb", nullable = false)
     private Map<String, String> technicalSpecifications = new HashMap<>();
 
+    /** Role in PRIMARY use (G2-R1 to G2-R5b); assigned by Admin only. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "primary_role")
+    private ProductRole primaryRole;
+
+    /** Main SKU this one is a colour of; an explicit Admin link. */
+    @Column(name = "colour_of_sku_id")
+    private String colourOfSkuId;
+
+    /** Null = not recorded, false = not needed, true = all five sides stated. */
+    @Column(name = "clearance_required")
+    private Boolean clearanceRequired;
+
+    @Column(name = "clearance_left_mm")
+    private BigDecimal clearanceLeftMm;
+
+    @Column(name = "clearance_right_mm")
+    private BigDecimal clearanceRightMm;
+
+    @Column(name = "clearance_above_mm")
+    private BigDecimal clearanceAboveMm;
+
+    @Column(name = "clearance_below_mm")
+    private BigDecimal clearanceBelowMm;
+
+    @Column(name = "clearance_front_mm")
+    private BigDecimal clearanceFrontMm;
+
     @Column(name = "image_key")
     private String imageKey;
 
@@ -137,6 +167,15 @@ public class Sku {
                 ? new LinkedHashSet<>()
                 : new LinkedHashSet<>(EnumSet.copyOf(a.permittedClassifications()));
         this.technicalSpecifications = new HashMap<>(a.technicalSpecifications());
+        this.primaryRole = a.primaryRole();
+        this.colourOfSkuId = a.colourOfSkuId();
+        ProductClearance c = a.clearance();
+        this.clearanceRequired = c == null ? null : c.required();
+        this.clearanceLeftMm = c == null ? null : c.leftMm();
+        this.clearanceRightMm = c == null ? null : c.rightMm();
+        this.clearanceAboveMm = c == null ? null : c.aboveMm();
+        this.clearanceBelowMm = c == null ? null : c.belowMm();
+        this.clearanceFrontMm = c == null ? null : c.frontMm();
         this.updatedAt = Instant.now();
     }
 
@@ -229,6 +268,19 @@ public class Sku {
 
     public Map<String, String> getTechnicalSpecifications() {
         return technicalSpecifications;
+    }
+
+    public ProductRole getPrimaryRole() {
+        return primaryRole;
+    }
+
+    public String getColourOfSkuId() {
+        return colourOfSkuId;
+    }
+
+    public ProductClearance getClearance() {
+        return clearanceRequired == null ? null : new ProductClearance(clearanceRequired, clearanceLeftMm,
+                clearanceRightMm, clearanceAboveMm, clearanceBelowMm, clearanceFrontMm);
     }
 
     public String getImageKey() {

@@ -148,10 +148,14 @@ public class ProjectService {
                 .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
         Map<Long, String> zoneLabel = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
                 .collect(Collectors.toMap(ProjectZone::getSourceZoneId, ProjectZone::getLabel));
-        return placements.findByConfigurationDesignIdOrderById(id).stream()
+        List<ProjectPlacement> all = placements.findByConfigurationDesignIdOrderById(id);
+        Map<String, ProductSpecification> specs = products.getProducts(all.stream().map(ProjectPlacement::getSkuId)
+                .collect(Collectors.toSet()));
+        return all.stream()
                 .map(pl -> new ActualPlacementRules.Fact(layoutLabel.get(pl.getSourceLayoutId()),
                         zoneLabel.get(pl.getSourceZoneId()),
-                        pl.getSkuId(), pl.getClassification()))
+                        pl.getSkuId(), pl.getClassification(),
+                        specs.containsKey(pl.getSkuId()) ? specs.get(pl.getSkuId()).primaryRole() : null))
                 .toList();
     }
 
@@ -365,6 +369,8 @@ public class ProjectService {
             ProductSpecification s = specs.get(pl.getSkuId());
             if (s == null || !s.active()) {
                 v.add("Placement SKU " + pl.getSkuId() + " is not an active product");
+            } else if ("PRIMARY".equals(pl.getClassification()) && s.primaryRole() == null) {
+                v.add("Placement SKU " + pl.getSkuId() + " has no Product Role; Admin must assign one");
             }
         });
         if (!v.isEmpty()) {
