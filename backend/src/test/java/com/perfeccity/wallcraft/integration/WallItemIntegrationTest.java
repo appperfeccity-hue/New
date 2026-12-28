@@ -58,10 +58,15 @@ class WallItemIntegrationTest {
 
     @Test
     void furnitureCrossesZonesAndReachesTheProjectAndTheTps() throws Exception {
-        JsonNode zone = design().get("layouts").get(0).get("zones").get(0);
-        int seam = (int) Math.round(rightEdge(zone));
-        assertThat(place(item(seam - 300, 1200, true)).getResponse().getStatus()).as("a shelf across two zones").isEqualTo(201);
-        assertThat(place(item(0, 2860, false)).getResponse().getStatus()).as("a shelf above the layout").isEqualTo(201);
+        // The right edge of the leftmost zone is a seam between two zones.
+        double edge = Double.MAX_VALUE;
+        for (JsonNode zone : design().get("layouts").get(0).get("zones")) {
+            edge = Math.min(edge, rightEdge(zone));
+        }
+        int seam = (int) Math.round(edge);
+        // One shelf across the seam, and one that sits partly above the layout, which ends 100 mm below the wall's top.
+        fx.ok(post(items()), "designer", item(seam - 300, 1200, true));
+        fx.ok(post(items()), "designer", item(0, 2860, false));
         fx.ok(put(base + "/reference-bom"), "designer", Map.of("lines", List.of(
                 line(1, draft.layoutId(), draft.firstZoneId(), PRIMARY, "PRIMARY", 24, "PCS", null, false),
                 line(2, draft.layoutId(), null, SHELF, "ADD_ON", 2, "PCS", null, false))));
