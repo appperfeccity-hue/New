@@ -1,6 +1,7 @@
 # Java library security update, 2026-12-28
 
-Status: **Implemented on a branch. Not independently audited, not accepted, not merged.**
+Status: **Merged on 2026-12-28. Not independently audited. Replaced by the move to Spring Boot 4.1, see
+[spring-boot-4-1.md](spring-boot-4-1.md).**
 
 ## Patched
 

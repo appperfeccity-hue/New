@@ -1,6 +1,6 @@
 # Backend Engineering
 
-Stack: Java 21, Spring Boot 3.5.x, Spring Modulith, Maven, REST, PostgreSQL 16, Flyway, Testcontainers. Companion skills available in this environment: `spring-modulith`, `spring-boot-engineer`/`ecc:springboot-patterns`, `java-architect`, `ecc:jpa-patterns`, `postgres-pro`. Load them for mechanics; the rules below are WallCraft-specific.
+Stack: Java 21, Spring Boot 4.1.x, Spring Modulith, Maven, REST, PostgreSQL 16, Flyway, Testcontainers. Companion skills available in this environment: `spring-modulith`, `spring-boot-engineer`/`ecc:springboot-patterns`, `java-architect`, `ecc:jpa-patterns`, `postgres-pro`. Load them for mechanics; the rules below are WallCraft-specific.
 
 ## Conventions (follow the existing code, don't impose new style)
 

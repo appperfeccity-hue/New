@@ -1,6 +1,6 @@
 ---
 name: perfeccity-app-engineering
-description: Use when building, changing, testing, auditing, or releasing any part of the Perfeccity application or its WallCraft OS platform (Java 21 / Spring Boot 3.5 / Spring Modulith backend, React 19 / TypeScript frontend, Babylon.js via @wallcraft/babylon-core, PostgreSQL 16 / Flyway). Invoke for backend or frontend features, schema or migration work, Product/Design/Project Truth changes, Reference or Actual BOM and TPS work, geometry and rendering, security and authorization, test design, independent audit, bug fixes, refactors, and release preparation. This skill enforces the approved WallCraft OS architecture and business rules; it must prevent architectural drift, not merely generate code.
+description: Use when building, changing, testing, auditing, or releasing any part of the Perfeccity application or its WallCraft OS platform (Java 21 / Spring Boot 4.1 / Spring Modulith backend, React 19 / TypeScript frontend, Babylon.js via @wallcraft/babylon-core, PostgreSQL 16 / Flyway). Invoke for backend or frontend features, schema or migration work, Product/Design/Project Truth changes, Reference or Actual BOM and TPS work, geometry and rendering, security and authorization, test design, independent audit, bug fixes, refactors, and release preparation. This skill enforces the approved WallCraft OS architecture and business rules; it must prevent architectural drift, not merely generate code.
 license: MIT
 metadata:
   author: Perfeccity WallCraft OS — Governance Owner
@@ -10,7 +10,7 @@ metadata:
   role: orchestrator
   scope: full-lifecycle
   output-format: code-and-governance-evidence
-  baseline: "Java 21, Spring Boot 3.5.x, Spring Modulith, React 19, PostgreSQL 16, Babylon.js"
+  baseline: "Java 21, Spring Boot 4.1.x, Spring Modulith, React 19, PostgreSQL 16, Babylon.js"
   reference-model: https://github.com/Jeffallan/claude-skills (skill-engineering patterns only; engineering rules come from the WallCraft OS approved architecture)
 ---
 

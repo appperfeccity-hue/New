@@ -10,7 +10,7 @@ Root project: `wallcraft-os` (`pom.xml`, root `package.json`).
 
 ## Technology baseline
 
-- **Backend:** Java 21, Spring Boot 3.5.x, Spring Modulith, Maven, REST, PostgreSQL 16, Flyway, Testcontainers.
+- **Backend:** Java 21, Spring Boot 4.1.x (owner approval 2026-12-28, previously 3.5.x), Spring Modulith, Maven, REST, PostgreSQL 16, Flyway, Testcontainers.
 - **Frontend:** React 19, TypeScript (`@wallcraft/frontend`).
 - **3D / geometry:** Babylon.js via `@wallcraft/babylon-core`.
 - **Infrastructure:** S3-compatible object storage, security, infrastructure adapters.

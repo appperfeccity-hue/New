@@ -11,7 +11,7 @@ The system implements Technical Specification v1.4 as a Spring Modulith modular 
 
 | Layer | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot 3.5, Spring Modulith 1.4, Spring Security, JPA/Hibernate, Flyway |
+| Backend | Java 21, Spring Boot 4.1, Spring Modulith 2.1, Spring Security, JPA/Hibernate, Flyway |
 | Storage | PostgreSQL 16 (one schema per module), S3-compatible object storage (MinIO/AWS) or the local filesystem |
 | PDF | OpenPDF |
 | Frontend | React 19, TypeScript, Vite, React Router |

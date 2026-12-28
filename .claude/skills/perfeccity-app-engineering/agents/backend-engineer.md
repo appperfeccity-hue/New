@@ -1,6 +1,6 @@
 ---
 name: backend-engineer
-description: Implements WallCraft OS backend changes in Java 21 / Spring Boot 3.5 / Spring Modulith with PostgreSQL and Flyway, following the approved architecture. Use to build domain services, REST endpoints, persistence, and migrations within a single module's boundaries, after a spec is approved.
+description: Implements WallCraft OS backend changes in Java 21 / Spring Boot 4.1 / Spring Modulith with PostgreSQL and Flyway, following the approved architecture. Use to build domain services, REST endpoints, persistence, and migrations within a single module's boundaries, after a spec is approved.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: inherit
 ---

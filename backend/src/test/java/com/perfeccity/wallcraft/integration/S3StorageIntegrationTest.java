@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** A TPS written to and read from an S3-compatible store (MinIO), including creation of a missing bucket. */
+/** A TPS written to and read from an S3-compatible store, including creation of a missing bucket. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -28,21 +28,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class S3StorageIntegrationTest {
 
     @Container
-    static final GenericContainer<?> MINIO = new GenericContainer<>("minio/minio:RELEASE.2025-09-07T16-13-09Z")
-            .withCommand("server", "/data")
-            .withEnv("MINIO_ROOT_USER", "wallcraft")
-            .withEnv("MINIO_ROOT_PASSWORD", "wallcraft-secret")
-            .withExposedPorts(9000)
-            .waitingFor(Wait.forHttp("/minio/health/live").forPort(9000));
+    static final GenericContainer<?> S3 = new GenericContainer<>("adobe/s3mock:4.7.0")
+            .withExposedPorts(9090)
+            .waitingFor(Wait.forHttp("/favicon.ico").forPort(9090));
 
     @DynamicPropertySource
     static void storage(DynamicPropertyRegistry registry) {
         registry.add("wallcraft.storage.type", () -> "s3");
-        registry.add("wallcraft.storage.endpoint", () -> "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000));
+        registry.add("wallcraft.storage.endpoint", () -> "http://" + S3.getHost() + ":" + S3.getMappedPort(9090));
         registry.add("wallcraft.storage.region", () -> "us-east-1");
         registry.add("wallcraft.storage.bucket", () -> "wallcraft-it");
         registry.add("wallcraft.storage.access-key", () -> "wallcraft");
-        registry.add("wallcraft.storage.secret-key", () -> "wallcraft-secret");
+        registry.add("wallcraft.storage.secret-key", () -> "unused-by-the-mock");
         registry.add("wallcraft.storage.path-style-access", () -> "true");
     }
 
