@@ -33,6 +33,11 @@ public final class DesignCommands {
     public record PlaceOnWall(BigDecimal wallWidthMm, BigDecimal wallHeightMm, BigDecimal xMm, BigDecimal yMm) {
     }
 
+    /** Furniture or a decor light on the wall. {@code required} must be stated: true = required, false = optional. */
+    public record WallItemCommand(String skuId, BigDecimal xMm, BigDecimal yMm, Boolean required,
+                                  boolean clearOfFittings, String notes) {
+    }
+
     public record LimitZone(BigDecimal minWidthMm, BigDecimal maxWidthMm, BigDecimal minHeightMm,
                             BigDecimal maxHeightMm) {
     }

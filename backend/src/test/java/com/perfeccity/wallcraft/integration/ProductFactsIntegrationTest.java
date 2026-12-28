@@ -226,8 +226,8 @@ class ProductFactsIntegrationTest {
         String cabinet = newSku("ADD_ON");
         FlowFixtures.Published d = fx.publishableDraft();
         String base = "/api/design/designs/" + d.designId();
-        fx.ok(post(base + "/zones/" + d.firstZoneId() + "/placements"), "designer",
-                Map.of("skuId", cabinet, "classification", "ADD_ON"));
+        fx.ok(post(base + "/layouts/" + d.layoutId() + "/wall-items"), "designer",
+                Map.of("skuId", cabinet, "xMm", 100, "yMm", 0, "required", true, "clearOfFittings", true));
         assertRejected(fx.call(post(base + "/publish"), "designer", null), 422, "PUBLICATION_BLOCKED",
                 "has no clearance recorded");
 

@@ -20,7 +20,8 @@ class PersistenceOwnershipTest {
             Map.entry("V1__", "security"), Map.entry("V2__", "product"), Map.entry("V3__", "design"),
             Map.entry("V4__", "project"), Map.entry("V5__", "tps"), Map.entry("V6__", "tps"),
             Map.entry("V7__", "design"), Map.entry("V8__", "product"), Map.entry("V9__", "design"),
-            Map.entry("V100__", "product"), Map.entry("V101__", "product"));
+            Map.entry("V10__", "product"), Map.entry("V11__", "design"), Map.entry("V12__", "project"),
+            Map.entry("V100__", "product"), Map.entry("V101__", "product"), Map.entry("V102__", "product"));
     private static final Pattern SCHEMA_REF = Pattern.compile("\\b(security|product|design|project|tps|bomcalculation|infrastructure)\\.[a-z_]+");
 
     @Test

@@ -5,7 +5,7 @@ import type {
   BomCalculationResult, BomClassification, DesignDetail, DxfView, LayoutDetail, SkuView,
 } from '../../../shared/types/api';
 import { BomEditor, type BomRow } from '../../../shared/components/BomEditor';
-import { DesignFactsCard, OfferedColours, WallCard, ZoneLimitsForm } from './DesignFacts';
+import { DesignFactsCard, OfferedColours, WallCard, WallItemsCard, ZoneLimitsForm } from './DesignFacts';
 import { DxfPreview } from './DxfPreview';
 import { Wall3D } from '../../../shared/components/Wall3DLazy';
 import { ZoneCanvas } from '../../../shared/components/ZoneCanvas';
@@ -272,15 +272,15 @@ function LayoutPanel({ base, layout, readOnly, products, colours, act }: PanelPr
                   <Field label="SKU">
                     <select value={placement.skuId} onChange={(e) => {
                       const p = products.find((x) => x.skuId === e.target.value);
-                      setPlacement({ ...placement, skuId: e.target.value, classification: p?.permittedClassifications[0] ?? placement.classification });
+                      setPlacement({ ...placement, skuId: e.target.value, classification: p?.permittedClassifications.find((c) => c !== 'ADD_ON') ?? placement.classification });
                     }}>
                       <option value="">Select…</option>
-                      {products.filter((p) => !p.installationProduct).map((p) => <option key={p.skuId} value={p.skuId}>{p.skuId} — {p.name}</option>)}
+                      {products.filter((p) => !p.installationProduct && p.permittedClassifications.some((c) => c !== 'ADD_ON')).map((p) => <option key={p.skuId} value={p.skuId}>{p.skuId} — {p.name}</option>)}
                     </select>
                   </Field>
                   <Field label="Class">
                     <select value={placement.classification} onChange={(e) => setPlacement({ ...placement, classification: e.target.value as BomClassification })}>
-                      {(products.find((p) => p.skuId === placement.skuId)?.permittedClassifications ?? ['PRIMARY', 'OPTION', 'ADD_ON'])
+                      {(products.find((p) => p.skuId === placement.skuId)?.permittedClassifications ?? ['PRIMARY', 'OPTION']).filter((c) => c !== 'ADD_ON')
                         .map((c) => <option key={c}>{c}</option>)}
                     </select>
                   </Field>
@@ -297,6 +297,7 @@ function LayoutPanel({ base, layout, readOnly, products, colours, act }: PanelPr
             </div>
           )}
         </Card>
+        <WallItemsCard base={base} layout={layout} products={products} readOnly={readOnly} act={act} />
       </div>
     </div>
   );

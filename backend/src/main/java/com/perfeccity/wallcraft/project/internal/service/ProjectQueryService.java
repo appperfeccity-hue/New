@@ -9,9 +9,11 @@ import com.perfeccity.wallcraft.project.internal.persistence.ProjectConfiguratio
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectLayoutRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectPlacementRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectTpsDocumentRepository;
+import com.perfeccity.wallcraft.project.internal.persistence.ProjectWallItemRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectZoneRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.SiteAdaptationRepository;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectPlacement;
+import com.perfeccity.wallcraft.project.internal.placement.ProjectWallItem;
 import com.perfeccity.wallcraft.project.internal.source.ProjectZone;
 import com.perfeccity.wallcraft.project.internal.source.SourceDesignResolver;
 import com.perfeccity.wallcraft.project.internal.tpsassociation.ProjectTpsDocument;
@@ -34,6 +36,7 @@ public class ProjectQueryService implements ProjectQueryApi {
     private final ProjectLayoutRepository layouts;
     private final ProjectZoneRepository zones;
     private final ProjectPlacementRepository placements;
+    private final ProjectWallItemRepository wallItems;
     private final SiteAdaptationRepository adaptations;
     private final ActualBomLineRepository bomLines;
     private final ProjectTpsDocumentRepository tpsDocuments;
@@ -42,6 +45,7 @@ public class ProjectQueryService implements ProjectQueryApi {
 
     public ProjectQueryService(ProjectConfigurationRepository projects, ProjectLayoutRepository layouts,
                                ProjectZoneRepository zones, ProjectPlacementRepository placements,
+                          ProjectWallItemRepository wallItems,
                                SiteAdaptationRepository adaptations, ActualBomLineRepository bomLines,
                                ProjectTpsDocumentRepository tpsDocuments, SourceDesignResolver sourceDesigns,
                                TpsGenerationApi tps) {
@@ -49,6 +53,7 @@ public class ProjectQueryService implements ProjectQueryApi {
         this.layouts = layouts;
         this.zones = zones;
         this.placements = placements;
+        this.wallItems = wallItems;
         this.adaptations = adaptations;
         this.bomLines = bomLines;
         this.tpsDocuments = tpsDocuments;
@@ -84,6 +89,7 @@ public class ProjectQueryService implements ProjectQueryApi {
     public ProjectViews.ProjectDetail detail(ProjectConfiguration p) {
         String id = p.getConfigurationDesignId();
         List<ProjectZone> allZones = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id);
+        List<ProjectWallItem> allItems = wallItems.findByConfigurationDesignIdOrderById(id);
         List<ProjectPlacement> allPlacements = placements.findByConfigurationDesignIdOrderById(id);
         List<ProjectViews.LayoutDetail> layoutViews = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
                 .map(l -> new ProjectViews.LayoutDetail(l.getSourceLayoutId(), l.getLabel(), l.getDesignWidthMm(),
@@ -96,6 +102,10 @@ public class ProjectQueryService implements ProjectQueryApi {
                                                 pl.getDesignSkuId(), pl.getSkuId(), pl.getClassification(),
                                                 pl.getXMm(), pl.getYMm(), pl.getNotes()))
                                         .toList()))
+                                .toList(),
+                        allItems.stream().filter(i -> i.getSourceLayoutId().equals(l.getSourceLayoutId()))
+                                .map(i -> new ProjectViews.WallItemDetail(i.getId(), i.getSkuId(), i.getXMm(), i.getYMm(),
+                                        i.isRequired(), i.getNotes()))
                                 .toList()))
                 .toList();
         List<ProjectViews.AdaptationDetail> adaptationViews = adaptations.findByConfigurationDesignIdOrderById(id)

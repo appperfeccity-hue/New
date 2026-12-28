@@ -27,7 +27,13 @@ public final class ProjectViews {
     }
 
     public record LayoutDetail(long sourceLayoutId, String label, BigDecimal designWidthMm, BigDecimal designHeightMm,
-                               BigDecimal actualWidthMm, BigDecimal actualHeightMm, List<ZoneDetail> zones) {
+                               BigDecimal actualWidthMm, BigDecimal actualHeightMm, List<ZoneDetail> zones,
+                               List<WallItemDetail> wallItems) {
+    }
+
+    /** Furniture or a decor light on the wall; read-only. */
+    public record WallItemDetail(long wallItemId, String skuId, BigDecimal xMm, BigDecimal yMm, boolean required,
+                                 String notes) {
     }
 
     public record ZoneDetail(long sourceZoneId, String label, BigDecimal areaMm2, List<List<Double>> polygon,

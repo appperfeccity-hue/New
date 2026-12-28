@@ -85,6 +85,8 @@ class PublishedDesignStaysFixedIntegrationTest {
                 Map.of("minWidthMm", 1, "maxWidthMm", 9000, "minHeightMm", 1, "maxHeightMm", 9000)));
         assertLocked(fx.call(put(base + "/placements/" + placementId + "/colours"), "designer",
                 Map.of("skuIds", List.of(PRIMARY_ALT))));
+        assertLocked(fx.call(post(layout + "/wall-items"), "designer",
+                Map.of("skuId", "FUR-SHELF-S600-WAL", "xMm", 0, "yMm", 0, "required", true)));
         assertConflict(fx.call(delete(base), "designer", null), "DESIGN_WAS_PUBLISHED");
 
         assertThat(content(design(base))).isEqualTo(before);

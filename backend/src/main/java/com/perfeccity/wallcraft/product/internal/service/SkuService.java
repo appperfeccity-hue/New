@@ -275,6 +275,9 @@ public class SkuService {
         if (a.primaryRole() != null && !a.permittedClassifications().contains(BomClassification.PRIMARY)) {
             v.add("A Product Role applies only to a SKU permitted as PRIMARY; remove the role (G2-R2)");
         }
+        if (a.optionLighting() != null && !a.permittedClassifications().contains(BomClassification.OPTION)) {
+            v.add("The lighting statement applies only to a SKU permitted as OPTION; remove it");
+        }
         v.addAll(validateClearance(a.clearance()));
         v.addAll(specificationPolicy.validateInput(a.technicalSpecifications()));
         return v;

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, fetchBlob } from '../../../shared/api/client';
-import type { BomClassification, MasterView, ParameterDefinition, ProductClearance, ProductRole, SkuRequest, SkuView } from '../../../shared/types/api';
+import type { BomClassification, MasterView, OptionLighting, ParameterDefinition, ProductClearance, ProductRole, SkuRequest, SkuView } from '../../../shared/types/api';
 import { Badge, Card, Field, Loading, Notice, ProblemAlert, useLoad } from '../../../shared/components/ui';
 
 const EMPTY: SkuRequest = {
   familyCode: '', categoryCode: '', profileCode: '', variantCode: '', name: '', description: null,
   widthMm: null, heightMm: null, thicknessMm: null, coverageSqm: null, unitOfMeasure: 'PCS', finishCode: null,
   colourName: null, colourHex: null, material: null, installationProduct: false, permittedClassifications: ['PRIMARY'],
-  technicalSpecifications: {}, primaryRole: null, colourOfSkuId: null, clearance: null,
+  technicalSpecifications: {}, primaryRole: null, colourOfSkuId: null, clearance: null, optionLighting: null,
 };
 
 const NO_SIDES = { leftMm: null, rightMm: null, aboveMm: null, belowMm: null, frontMm: null };
@@ -158,6 +158,7 @@ export function SkuEditor() {
                   permittedClassifications: e.target.checked
                     ? [...f.permittedClassifications, c] : f.permittedClassifications.filter((x) => x !== c),
                   primaryRole: c === 'PRIMARY' && !e.target.checked ? null : f.primaryRole,
+                  optionLighting: c === 'OPTION' && !e.target.checked ? null : f.optionLighting,
                 }))} /> {c}
             </label>
           ))}
@@ -170,6 +171,17 @@ export function SkuEditor() {
               <option value="">Not assigned</option>
               <option value="PANEL">Wall panel</option>
               <option value="SUPPORTING_PRODUCT">Supporting product (trim, connector)</option>
+            </select>
+          </Field>
+        )}
+        {form.permittedClassifications.includes('OPTION') && (
+          <Field label="Lighting (as OPTION)" hint="Needed before a design with this product can be published.">
+            <select value={form.optionLighting ?? ''}
+              onChange={(e) => set('optionLighting', (e.target.value || null) as OptionLighting | null)}>
+              <option value="">Not recorded</option>
+              <option value="NOT_A_LIGHT">Not a light</option>
+              <option value="PROFILE">Part of a Profile Light</option>
+              <option value="COVE">Part of a Cove Light</option>
             </select>
           </Field>
         )}

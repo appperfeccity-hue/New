@@ -28,13 +28,18 @@ public final class DesignViews {
     public record LayoutDetail(long layoutId, String label, BigDecimal widthMm, BigDecimal heightMm,
                                String geometryStatus, String dxfFileName, Map<String, Object> geometryInput,
                                Map<String, Object> geometryStats, List<String> geometryWarnings,
-                               Instant geometryProcessedAt, PublishedDesignApi.WallView wall, List<ZoneDetail> zones) {
+                               Instant geometryProcessedAt, PublishedDesignApi.WallView wall, List<ZoneDetail> zones,
+                               List<WallItemDetail> wallItems) {
     }
 
     public record ZoneDetail(long zoneId, String label, int faceIndex, BigDecimal areaMm2, BigDecimal centroidX,
                              BigDecimal centroidY, List<List<Double>> polygon, List<Integer> adjacentFaces,
                              boolean rectangular, double drawnWidthMm, double drawnHeightMm,
                              PublishedDesignApi.ZoneLimits limits, List<PlacementDetail> placements) {
+    }
+
+    public record WallItemDetail(long wallItemId, String skuId, BigDecimal xMm, BigDecimal yMm, boolean required,
+                                 boolean clearOfFittings, String notes) {
     }
 
     public record PlacementDetail(long placementId, long zoneId, String skuId, String classification, BigDecimal xMm,

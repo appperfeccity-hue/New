@@ -1,5 +1,6 @@
 package com.perfeccity.wallcraft.product.internal.web;
 
+import com.perfeccity.wallcraft.product.api.OptionLighting;
 import com.perfeccity.wallcraft.product.api.ProductClearance;
 import com.perfeccity.wallcraft.product.api.ProductQueryApi;
 import com.perfeccity.wallcraft.product.api.ProductRole;
@@ -57,12 +58,13 @@ class ProductController {
                       BigDecimal coverageSqm, String unitOfMeasure, String finishCode, String colourName,
                       String colourHex, String material, boolean installationProduct,
                       Set<BomClassification> permittedClassifications, Map<String, String> technicalSpecifications,
-                      ProductRole primaryRole, String colourOfSkuId, ProductClearance clearance) {
+                      ProductRole primaryRole, String colourOfSkuId, ProductClearance clearance,
+                      OptionLighting optionLighting) {
 
         SkuAttributes attributes() {
             return new SkuAttributes(name, description, widthMm, heightMm, thicknessMm, coverageSqm, unitOfMeasure,
                     finishCode, colourName, colourHex, material, installationProduct, permittedClassifications,
-                    technicalSpecifications, primaryRole, colourOfSkuId, clearance);
+                    technicalSpecifications, primaryRole, colourOfSkuId, clearance, optionLighting);
         }
     }
 

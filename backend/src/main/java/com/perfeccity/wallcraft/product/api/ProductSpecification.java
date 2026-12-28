@@ -10,6 +10,7 @@ import java.util.Set;
  * @param primaryRole   role in PRIMARY use; null when not assigned or not applicable
  * @param colourOfSkuId the main SKU this one is a colour of, as linked by Admin; null for a main or unlinked SKU
  * @param clearance     recorded clearance statement; null when not recorded
+ * @param optionLighting which light an OPTION product belongs to, if any; null when not recorded
  */
 public record ProductSpecification(
         String skuId,
@@ -34,7 +35,8 @@ public record ProductSpecification(
         Map<String, String> technicalSpecifications,
         ProductRole primaryRole,
         String colourOfSkuId,
-        ProductClearance clearance) {
+        ProductClearance clearance,
+        OptionLighting optionLighting) {
 
     /**
      * BOM classes (BR-93 to BR-95). Installation Products are cross-cutting and NOT a fourth class (BR-97).

@@ -109,6 +109,13 @@ class DesignFactsIntegrationTest {
         assertThat(design().get("lightingType").asText()).isEqualTo("PROFILE");
         fx.ok(put(base + "/facts"), "designer",
                 Map.of("wallPurpose", "TV_UNIT", "room", "BEDROOM", "lightingType", "COVE"));
+        // The Reference BOM holds a Profile Light, recorded as such by Admin.
+        blocked("states lighting type COVE, but " + OPTION + " is a PROFILE light");
+        fx.ok(put(base + "/facts"), "designer",
+                Map.of("wallPurpose", "TV_UNIT", "room", "BEDROOM", "lightingType", "NONE"));
+        blocked("states lighting type NONE");
+        fx.ok(put(base + "/facts"), "designer",
+                Map.of("wallPurpose", "TV_UNIT", "room", "BEDROOM", "lightingType", "PROFILE"));
         fx.ok(post(base + "/publish"), "designer", null);
     }
 

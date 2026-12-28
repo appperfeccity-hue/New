@@ -1,5 +1,6 @@
 package com.perfeccity.wallcraft.product.internal.sku;
 
+import com.perfeccity.wallcraft.product.api.OptionLighting;
 import com.perfeccity.wallcraft.product.api.ProductClearance;
 import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
@@ -127,6 +128,11 @@ public class Sku {
     @Column(name = "clearance_front_mm")
     private BigDecimal clearanceFrontMm;
 
+    /** Null = not recorded. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "option_lighting")
+    private OptionLighting optionLighting;
+
     @Column(name = "image_key")
     private String imageKey;
 
@@ -169,6 +175,7 @@ public class Sku {
         this.technicalSpecifications = new HashMap<>(a.technicalSpecifications());
         this.primaryRole = a.primaryRole();
         this.colourOfSkuId = a.colourOfSkuId();
+        this.optionLighting = a.optionLighting();
         ProductClearance c = a.clearance();
         this.clearanceRequired = c == null ? null : c.required();
         this.clearanceLeftMm = c == null ? null : c.leftMm();
@@ -281,6 +288,10 @@ public class Sku {
     public ProductClearance getClearance() {
         return clearanceRequired == null ? null : new ProductClearance(clearanceRequired, clearanceLeftMm,
                 clearanceRightMm, clearanceAboveMm, clearanceBelowMm, clearanceFrontMm);
+    }
+
+    public OptionLighting getOptionLighting() {
+        return optionLighting;
     }
 
     public String getImageKey() {
