@@ -52,6 +52,19 @@ public class Zone {
     @Column(name = "adjacent_faces", columnDefinition = "jsonb", nullable = false)
     private List<Integer> adjacentFaces;
 
+    /** Sizes a project may give this Zone. All four or none; only for a rectangular Zone. */
+    @Column(name = "min_width_mm")
+    private BigDecimal minWidthMm;
+
+    @Column(name = "max_width_mm")
+    private BigDecimal maxWidthMm;
+
+    @Column(name = "min_height_mm")
+    private BigDecimal minHeightMm;
+
+    @Column(name = "max_height_mm")
+    private BigDecimal maxHeightMm;
+
     protected Zone() {
     }
 
@@ -69,7 +82,60 @@ public class Zone {
 
     /** The same Zone for the matching Layout of another design. */
     public Zone copyFor(Long newLayoutId) {
-        return new Zone(newLayoutId, faceIndex, label, areaMm2, centroidX, centroidY, polygon, adjacentFaces);
+        Zone copy = new Zone(newLayoutId, faceIndex, label, areaMm2, centroidX, centroidY, polygon, adjacentFaces);
+        copy.limit(minWidthMm, maxWidthMm, minHeightMm, maxHeightMm);
+        return copy;
+    }
+
+    public void limit(BigDecimal minWidthMm, BigDecimal maxWidthMm, BigDecimal minHeightMm, BigDecimal maxHeightMm) {
+        this.minWidthMm = minWidthMm;
+        this.maxWidthMm = maxWidthMm;
+        this.minHeightMm = minHeightMm;
+        this.maxHeightMm = maxHeightMm;
+    }
+
+    public boolean limited() {
+        return minWidthMm != null;
+    }
+
+    public double drawnWidthMm() {
+        return extent(0);
+    }
+
+    public double drawnHeightMm() {
+        return extent(1);
+    }
+
+    /** An axis-aligned rectangle fills its bounding box; extra points on a straight side do not matter. */
+    public boolean rectangular() {
+        double box = drawnWidthMm() * drawnHeightMm();
+        double twice = 0;
+        for (int i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
+            twice += polygon.get(j).get(0) * polygon.get(i).get(1) - polygon.get(i).get(0) * polygon.get(j).get(1);
+        }
+        return box > 0 && Math.abs(Math.abs(twice) / 2 - box) <= box * 1e-6;
+    }
+
+    private double extent(int axis) {
+        double min = polygon.stream().mapToDouble(p -> p.get(axis)).min().orElse(0);
+        double max = polygon.stream().mapToDouble(p -> p.get(axis)).max().orElse(0);
+        return max - min;
+    }
+
+    public BigDecimal getMinWidthMm() {
+        return minWidthMm;
+    }
+
+    public BigDecimal getMaxWidthMm() {
+        return maxWidthMm;
+    }
+
+    public BigDecimal getMinHeightMm() {
+        return minHeightMm;
+    }
+
+    public BigDecimal getMaxHeightMm() {
+        return maxHeightMm;
     }
 
     public Long getZoneId() {

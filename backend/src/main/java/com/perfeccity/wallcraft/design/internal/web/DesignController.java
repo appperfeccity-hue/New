@@ -101,6 +101,33 @@ class DesignController {
         service.delete(designId);
     }
 
+    @PutMapping("/designs/{designId}/facts")
+    DesignViews.DesignDetail describe(@PathVariable String designId, @RequestBody DesignCommands.DescribeDesign r) {
+        service.describe(designId, r);
+        return query.detail(designId);
+    }
+
+    @PutMapping("/designs/{designId}/layouts/{layoutId}/wall")
+    DesignViews.DesignDetail wall(@PathVariable String designId, @PathVariable long layoutId,
+                                  @RequestBody DesignCommands.PlaceOnWall r) {
+        service.placeOnWall(designId, layoutId, r);
+        return query.detail(designId);
+    }
+
+    @PutMapping("/designs/{designId}/zones/{zoneId}/limits")
+    DesignViews.DesignDetail limits(@PathVariable String designId, @PathVariable long zoneId,
+                                    @RequestBody DesignCommands.LimitZone r) {
+        service.limitZone(designId, zoneId, r);
+        return query.detail(designId);
+    }
+
+    @PutMapping("/designs/{designId}/placements/{placementId}/colours")
+    DesignViews.DesignDetail colours(@PathVariable String designId, @PathVariable long placementId,
+                                     @RequestBody DesignCommands.OfferColours r) {
+        service.offerColours(designId, placementId, r);
+        return query.detail(designId);
+    }
+
     @PutMapping("/designs/{designId}/layouts/{layoutId}")
     DesignViews.DesignDetail resize(@PathVariable String designId, @PathVariable long layoutId,
                                     @RequestBody ResizeRequest r) {

@@ -5,6 +5,7 @@ import type {
   BomCalculationResult, BomClassification, DesignDetail, DxfView, LayoutDetail, SkuView,
 } from '../../../shared/types/api';
 import { BomEditor, type BomRow } from '../../../shared/components/BomEditor';
+import { DesignFactsCard, OfferedColours, WallCard, ZoneLimitsForm } from './DesignFacts';
 import { DxfPreview } from './DxfPreview';
 import { Wall3D } from '../../../shared/components/Wall3DLazy';
 import { ZoneCanvas } from '../../../shared/components/ZoneCanvas';
@@ -95,6 +96,8 @@ export function DesignerCanvas() {
         </Card>
       )}
 
+      <DesignFactsCard base={base} design={d} readOnly={locked} act={act} />
+
       {d.layouts.length > 1 && (
         <div className="tabs">
           {d.layouts.map((l, i) => (
@@ -165,6 +168,7 @@ function LayoutPanel({ base, layout, readOnly, products, colours, act }: PanelPr
             {!readOnly && <button className="btn" onClick={() => confirmReset() && act(() => api.put(url, { ...size, confirmReset: hasZones }), 'Layout resized')}>Apply</button>}
           </div>
         </Card>
+        <WallCard base={base} layout={layout} readOnly={readOnly} act={act} />
         <Card title="DXF dividing geometry" actions={!readOnly && (
           <label className="btn btn-sm">Upload DXF
             <input type="file" accept=".dxf" hidden onChange={async (e) => {
@@ -247,17 +251,20 @@ function LayoutPanel({ base, layout, readOnly, products, colours, act }: PanelPr
             <div className="zone-panel">
               <h3>Zone {zone.label} <span className="muted">· {fmtArea(zone.areaMm2)} · face {zone.faceIndex}</span></h3>
               <table className="table compact">
-                <thead><tr><th>SKU</th><th>Class</th><th>X</th><th>Y</th><th>Notes</th>{!readOnly && <th />}</tr></thead>
+                <thead><tr><th>SKU</th><th>Class</th><th>X</th><th>Y</th><th>Offered colours</th><th>Notes</th>{!readOnly && <th />}</tr></thead>
                 <tbody>
                   {zone.placements.map((p) => (
                     <tr key={p.placementId}>
                       <td><span className="swatch" style={{ background: colours.get(p.skuId) ?? 'transparent' }} /> {p.skuId}</td>
-                      <td>{p.classification}</td><td>{Number(p.xMm)}</td><td>{Number(p.yMm)}</td><td>{p.notes}</td>
+                      <td>{p.classification}</td><td>{Number(p.xMm)}</td><td>{Number(p.yMm)}</td>
+                      <td>{products.find((x) => x.skuId === p.skuId)?.primaryRole === 'PANEL' && p.classification === 'PRIMARY'
+                        ? <OfferedColours base={base} placement={p} readOnly={readOnly} act={act} /> : '—'}</td>
+                      <td>{p.notes}</td>
                       {!readOnly && <td><button className="btn btn-sm btn-ghost"
                         onClick={() => act(() => api.del(`${base}/placements/${p.placementId}`))}>Remove</button></td>}
                     </tr>
                   ))}
-                  {zone.placements.length === 0 && <tr><td colSpan={6} className="muted">No placements.</td></tr>}
+                  {zone.placements.length === 0 && <tr><td colSpan={7} className="muted">No placements.</td></tr>}
                 </tbody>
               </table>
               {!readOnly && (
@@ -285,6 +292,7 @@ function LayoutPanel({ base, layout, readOnly, products, colours, act }: PanelPr
                     Place</button>
                 </div>
               )}
+              <ZoneLimitsForm key={zone.zoneId} base={base} zone={zone} readOnly={readOnly} act={act} />
               {!readOnly && <p className="muted">Click inside a zone to pick it and set the position.</p>}
             </div>
           )}

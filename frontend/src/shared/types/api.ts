@@ -94,6 +94,20 @@ export interface DesignSummary {
   zones: number;
 }
 
+export interface WallView {
+  widthMm: number;
+  heightMm: number;
+  layoutXMm: number;
+  layoutYMm: number;
+}
+
+export interface ZoneLimits {
+  minWidthMm: number;
+  maxWidthMm: number;
+  minHeightMm: number;
+  maxHeightMm: number;
+}
+
 export interface PlacementDetail {
   placementId: number;
   zoneId: number;
@@ -102,6 +116,7 @@ export interface PlacementDetail {
   xMm: number;
   yMm: number;
   notes: string | null;
+  offeredColours: string[];
 }
 
 export interface ZoneDetail {
@@ -113,6 +128,10 @@ export interface ZoneDetail {
   centroidY: number;
   polygon: [number, number][];
   adjacentFaces: number[];
+  rectangular: boolean;
+  drawnWidthMm: number;
+  drawnHeightMm: number;
+  limits: ZoneLimits | null;
   placements: PlacementDetail[];
 }
 
@@ -127,6 +146,7 @@ export interface LayoutDetail {
   geometryStats: Record<string, number> | null;
   geometryWarnings: string[] | null;
   geometryProcessedAt: string | null;
+  wall: WallView | null;
   zones: ZoneDetail[];
 }
 
@@ -152,6 +172,9 @@ export interface DesignDetail {
   publicationCount: number;
   publishedAt: string | null;
   updatedAt: string;
+  wallPurpose: string | null;
+  room: string | null;
+  lightingType: string | null;
   layouts: LayoutDetail[];
   referenceBom: BomLine[];
   publicationBlockers: string[];
@@ -184,6 +207,11 @@ export interface DesignReference {
   status: string;
   publicationReference: string;
   publishedAt: string;
+  wallPurpose: string | null;
+  room: string | null;
+  lightingType: string | null;
+  /** False for a design published before it had to state these facts; a new project cannot start from it. */
+  selectable: boolean;
 }
 
 export interface PublishedDesignDetail {
@@ -195,13 +223,15 @@ export interface PublishedDesignDetail {
       label: string;
       widthMm: number;
       heightMm: number;
+      wall: WallView | null;
       zones: {
         zoneId: number;
         label: string;
         faceIndex: number;
         areaMm2: number;
         polygon: [number, number][];
-        placements: { placementId: number; skuId: string; classification: string; xMm: number; yMm: number; notes: string | null }[];
+        limits: ZoneLimits | null;
+        placements: { placementId: number; skuId: string; classification: string; xMm: number; yMm: number; notes: string | null; offeredColours: string[] }[];
       }[];
     }[];
   };

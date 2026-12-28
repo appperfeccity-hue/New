@@ -292,6 +292,7 @@ class WallcraftFlowIntegrationTest {
         ok(post("/api/design/designs/" + designId + "/zones/" + z3 + "/placements"), "designer",
                 at(zones.get(2), PRIMARY_ALT, "PRIMARY"));
 
+        new FlowFixtures(mvc, json).stateFacts(designId);
         design = ok(post("/api/design/designs/" + designId + "/publish"), "designer", null);
         assertThat(design.get("status").asText()).isEqualTo("PUBLISHED");
         String publication = design.get("publicationReference").asText();

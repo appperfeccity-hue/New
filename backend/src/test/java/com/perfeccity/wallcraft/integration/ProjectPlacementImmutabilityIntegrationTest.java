@@ -305,6 +305,7 @@ class ProjectPlacementImmutabilityIntegrationTest {
                 line(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null, false),
                 line(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1, false),
                 line(3, layoutId, null, ADHESIVE, null, 6, "TUBE", null, false))));
+        new FlowFixtures(mvc, json).stateFacts(designId);
         fx.ok(post("/api/design/designs/" + designId + "/publish"), "designer", null);
         return new Design(designId, layoutId, z1, zones);
     }

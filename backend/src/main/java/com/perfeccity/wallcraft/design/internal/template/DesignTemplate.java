@@ -28,6 +28,17 @@ public class DesignTemplate {
     private WallType wallType;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "wall_purpose")
+    private WallPurpose wallPurpose;
+
+    @Enumerated(EnumType.STRING)
+    private Room room;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lighting_type")
+    private LightingType lightingType;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private DesignStatus status = DesignStatus.DRAFT;
 
@@ -72,6 +83,22 @@ public class DesignTemplate {
         touch();
     }
 
+    /** Facts stated by the Designer; each may stay empty until publication. */
+    public void describe(WallPurpose wallPurpose, Room room, LightingType lightingType) {
+        this.wallPurpose = wallPurpose;
+        this.room = room;
+        this.lightingType = lightingType;
+        touch();
+    }
+
+    /**
+     * True when the design states what contract 2 requires. Publication checks every fact, and a published design is
+     * locked, so for a published design these three tell whether it was published under that check.
+     */
+    public boolean statesItsFacts() {
+        return wallPurpose != null && room != null && lightingType != null;
+    }
+
     /**
      * Publication (BR-40, BR-41). The first one issues the traceable publication reference. A withdrawn design is
      * locked, so offering it again is the same publication and keeps the same reference, count and date.
@@ -114,6 +141,18 @@ public class DesignTemplate {
 
     public WallType getWallType() {
         return wallType;
+    }
+
+    public WallPurpose getWallPurpose() {
+        return wallPurpose;
+    }
+
+    public Room getRoom() {
+        return room;
+    }
+
+    public LightingType getLightingType() {
+        return lightingType;
     }
 
     public DesignStatus getStatus() {

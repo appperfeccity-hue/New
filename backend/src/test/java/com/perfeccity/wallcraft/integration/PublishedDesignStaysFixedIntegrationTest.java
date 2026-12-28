@@ -78,6 +78,13 @@ class PublishedDesignStaysFixedIntegrationTest {
         assertLocked(fx.call(delete(base + "/placements/" + placementId), "designer", null));
         assertLocked(fx.call(put(base + "/reference-bom"), "designer", Map.of("lines", List.of(
                 line(1, source.layoutId(), source.firstZoneId(), PRIMARY, "PRIMARY", 99, "PCS", null, false)))));
+        assertLocked(fx.call(put(base + "/facts"), "designer", Map.of("wallPurpose", "STUDY")));
+        assertLocked(fx.call(put(layout + "/wall"), "designer",
+                Map.of("wallWidthMm", 9000, "wallHeightMm", 9000, "xMm", 0, "yMm", 0)));
+        assertLocked(fx.call(put(base + "/zones/" + source.firstZoneId() + "/limits"), "designer",
+                Map.of("minWidthMm", 1, "maxWidthMm", 9000, "minHeightMm", 1, "maxHeightMm", 9000)));
+        assertLocked(fx.call(put(base + "/placements/" + placementId + "/colours"), "designer",
+                Map.of("skuIds", List.of(PRIMARY_ALT))));
         assertConflict(fx.call(delete(base), "designer", null), "DESIGN_WAS_PUBLISHED");
 
         assertThat(content(design(base))).isEqualTo(before);
@@ -227,17 +234,18 @@ class PublishedDesignStaysFixedIntegrationTest {
                 ids.put("Z" + z.get("zoneId").asText(), l.get("label").asText() + "-" + z.get("label").asText());
             }
         }
-        StringBuilder out = new StringBuilder(design.get("wallType").asText()).append('\n');
+        StringBuilder out = new StringBuilder(design.get("wallType").asText()).append(design.get("wallPurpose"))
+                .append(design.get("room")).append(design.get("lightingType")).append('\n');
         for (JsonNode l : design.get("layouts")) {
             out.append(ids.get("L" + l.get("layoutId").asText())).append(' ').append(l.get("widthMm")).append('x')
                     .append(l.get("heightMm")).append(' ').append(l.get("geometryStatus")).append(' ')
-                    .append(l.get("dxfFileName")).append(' ').append(l.get("geometryStats")).append('\n');
+                    .append(l.get("dxfFileName")).append(' ').append(l.get("geometryStats")).append(l.get("wall")).append('\n');
             for (JsonNode z : l.get("zones")) {
                 out.append(ids.get("Z" + z.get("zoneId").asText())).append(' ').append(z.get("areaMm2")).append(' ')
-                        .append(z.get("polygon")).append('\n');
+                        .append(z.get("polygon")).append(z.get("limits")).append('\n');
                 for (JsonNode p : z.get("placements")) {
                     out.append(p.get("skuId")).append(p.get("classification")).append(p.get("xMm")).append(',')
-                            .append(p.get("yMm")).append(p.get("notes")).append('\n');
+                            .append(p.get("yMm")).append(p.get("notes")).append(p.get("offeredColours")).append('\n');
                 }
             }
         }
