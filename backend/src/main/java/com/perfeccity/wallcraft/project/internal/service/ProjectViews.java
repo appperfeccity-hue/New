@@ -17,7 +17,8 @@ public final class ProjectViews {
 
     public record ProjectDetail(String configurationDesignId, String name, String siteName, String siteAddress,
                                 String sourceDesignId, String sourceDesignName, String sourcePublicationReference,
-                                boolean sourceStillPublished, String actualBomState, String createdBy,
+                                boolean sourceStillPublished, boolean sourceReferenceBomAvailable,
+                                String actualBomState, String createdBy,
                                 Instant createdAt, Instant updatedAt, Instant validatedAt, String approvedBy,
                                 Instant approvedAt, String protectedBy, Instant protectedAt,
                                 String protectionReference, List<LayoutDetail> layouts,

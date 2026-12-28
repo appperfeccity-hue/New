@@ -40,6 +40,8 @@ export function DesignerCanvas() {
 
   if (!d) return <><ProblemAlert error={design.error} /><Loading /></>;
   const published = d.status === 'PUBLISHED';
+  // Published and withdrawn designs never change; changes are made in a copy.
+  const locked = d.status !== 'DRAFT';
   const layout = d.layouts[Math.min(layoutIdx, d.layouts.length - 1)];
   const base = `/api/design/designs/${d.designId}`;
 
@@ -59,23 +61,27 @@ export function DesignerCanvas() {
           </div>
         </div>
         <div className="toolbar">
-          {!published && <button className="btn" onClick={() => { setMeta({ name: d.name, description: d.description ?? '' }); setEditing(true); }}>Edit details</button>}
+          {!locked && <button className="btn" onClick={() => { setMeta({ name: d.name, description: d.description ?? '' }); setEditing(true); }}>Edit details</button>}
           {!published && <button className="btn btn-primary" disabled={d.publicationBlockers.length > 0}
-            onClick={() => act(() => api.post(`${base}/publish`), 'Published to the Design Library')}>Publish</button>}
+            onClick={() => act(() => api.post(`${base}/publish`), 'Published to the Design Library')}>{locked ? 'Offer again' : 'Publish'}</button>}
           {published && <button className="btn" onClick={() => {
-            if (confirm('Unpublish? Existing projects keep their snapshot; new projects cannot use this design until republished.'))
-              act(() => api.post(`${base}/unpublish`), 'Unpublished — the design is editable again');
-          }}>Unpublish</button>}
-          {!published && <button className="btn btn-danger" onClick={() => {
+            if (confirm('Withdraw this design? New projects cannot select it. Existing projects keep it, and it stays locked.'))
+              act(() => api.post(`${base}/unpublish`), 'Withdrawn. New projects cannot select this design.');
+          }}>Withdraw</button>}
+          {locked && <button className="btn" onClick={() => act(async () => {
+            const copy = await api.post<DesignDetail>(`${base}/copy`);
+            navigate(`/designer/designs/${copy.designId}`);
+          })}>Copy as new design</button>}
+          {!locked && <button className="btn btn-danger" onClick={() => {
             if (confirm(`Delete ${d.designId}?`)) act(async () => { await api.del(base); navigate('/designer/library'); });
           }}>Delete</button>}
         </div>
       </div>
       <ProblemAlert error={error ?? skus.error} onClose={() => setError(null)} />
       {notice && <Notice kind="success">{notice}</Notice>}
-      {published && <Notice kind="info">Published designs are read-only. Unpublish to make changes.</Notice>}
+      {locked && <Notice kind="info">{published ? 'Published' : 'Withdrawn'} designs are read-only. Use “Copy as new design” to make changes.</Notice>}
       {!published && d.publicationBlockers.length > 0 && (
-        <Notice kind="warn"><strong>Not ready to publish:</strong>
+        <Notice kind="warn"><strong>{locked ? 'Cannot be offered again:' : 'Not ready to publish:'}</strong>
           <ul>{d.publicationBlockers.map((b, i) => <li key={i}>{b}</li>)}</ul></Notice>
       )}
       {editing && (
@@ -97,11 +103,11 @@ export function DesignerCanvas() {
           ))}
         </div>
       )}
-      <LayoutPanel key={layout.layoutId} base={base} layout={layout} readOnly={published} products={products}
+      <LayoutPanel key={layout.layoutId} base={base} layout={layout} readOnly={locked} products={products}
         colours={colours} act={act} />
 
       <Card title="Reference BOM">
-        <BomEditor rows={bomRows} scopes={scopes} products={products} readOnly={published}
+        <BomEditor rows={bomRows} scopes={scopes} products={products} readOnly={locked}
           onValidate={(rows) => api.post<BomCalculationResult>(`${base}/reference-bom/validate`, { lines: rows })}
           onSave={async (rows) => design.setData(await api.put<DesignDetail>(`${base}/reference-bom`, { lines: rows }))} />
       </Card>

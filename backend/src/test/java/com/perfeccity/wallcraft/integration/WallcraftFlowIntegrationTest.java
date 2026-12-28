@@ -460,14 +460,12 @@ class WallcraftFlowIntegrationTest {
                 .isEqualTo(PRIMARY);
         assertThat(source.get("referenceBom")).hasSize(4);
 
-        // Unpublishing frees the design for edits; the project keeps its snapshot.
+        // Withdrawing keeps the design locked; the project keeps its snapshot and its Reference BOM.
         ok(post("/api/design/designs/" + designId + "/unpublish"), "designer", null);
         project = ok(get("/api/project/projects/" + projectId), "consultant", null);
         assertThat(project.get("sourceStillPublished").asBoolean()).isFalse();
+        assertThat(project.get("sourceReferenceBomAvailable").asBoolean()).isTrue();
         assertThat(project.get("tpsDocuments")).hasSize(1);
-        ok(delete("/api/design/designs/" + designId + "/placements/"
-                + source.get("layouts").get(0).get("zones").get(1).get("placements").get(0).get("placementId").asLong()),
-                "designer", null);
     }
 
     @Test

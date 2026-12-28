@@ -48,7 +48,8 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | PUT/DELETE | `/designs/{id}/placements/{placementId}` | Update or remove a placement |
 | POST | `/designs/{id}/reference-bom/validate` | Dry-run the BOM rules and return totals |
 | PUT | `/designs/{id}/reference-bom` | Save the Reference BOM; 422 if invalid |
-| POST | `/designs/{id}/publish` / `unpublish` | Publication lifecycle |
+| POST | `/designs/{id}/publish` / `unpublish` | Publish a draft, withdraw a design, or offer a withdrawn design again unchanged (same publication reference) |
+| POST | `/designs/{id}/copy` | Copy a published or withdrawn design as a new draft (`{name}` optional) |
 
 ## Design Library — `/api/design/library/published` (DESIGNER, CONSULTANT)
 | Method | Path | Description |

@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,6 +50,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class DesignService {
 
+    private static final int NAME_MAX = 200;
+    private static final String COPY_SUFFIX = " (copy)";
     private static final BigDecimal DEFAULT_WIDTH = BigDecimal.valueOf(4000);
     private static final BigDecimal DEFAULT_HEIGHT = BigDecimal.valueOf(2800);
 
@@ -106,12 +109,70 @@ public class DesignService {
         return design;
     }
 
+    /**
+     * Copy as new design (build plan step 1, P1): the way to change a design that has been published. The copy is a
+     * draft with its own designId and publication history; the source is only read. The source row is locked so its
+     * status cannot change while it is being copied.
+     */
+    public DesignTemplate copy(String designId, DesignCommands.CopyDesign c) {
+        DesignTemplate source = getForUpdate(designId);
+        if (source.getStatus() == DesignStatus.DRAFT) {
+            throw DesignProblem.conflict("NOT_PUBLISHED",
+                    "Only a published or withdrawn design is copied; a draft can be edited directly");
+        }
+        String name = c.name() == null || c.name().isBlank() ? copyName(source.getName()) : c.name().trim();
+        if (name.length() > NAME_MAX) {
+            throw DesignProblem.rejected("DESIGN_INVALID", "Design name is limited to " + NAME_MAX + " characters",
+                    List.of());
+        }
+        String newId = String.format("DSN-%05d", designs.nextDesignNumber());
+        DesignTemplate copy = designs.save(new DesignTemplate(newId, name, source.getDescription(),
+                source.getWallType(), currentUser()));
+
+        Map<Long, Long> layoutIds = new HashMap<>();
+        for (Layout l : layouts.findByDesignIdOrderByPosition(designId)) {
+            Layout created = layouts.save(l.copyFor(newId));
+            layoutIds.put(l.getLayoutId(), created.getLayoutId());
+            if (l.getDxfStorageKey() != null) {
+                byte[] dxf = storage.get(StorageOwner.DESIGN, l.getDxfStorageKey())
+                        .orElseThrow(() -> DesignProblem.notFound("Stored DXF"));
+                String key = dxfKey(newId, created.getLayoutId());
+                storage.put(StorageOwner.DESIGN, key, dxf, "application/dxf");
+                created.attachDxf(key, l.getDxfFileName());
+            }
+        }
+        Map<Long, Long> zoneIds = new HashMap<>();
+        for (Zone z : zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(layoutIds.keySet())) {
+            zoneIds.put(z.getZoneId(), zones.save(z.copyFor(layoutIds.get(z.getLayoutId()))).getZoneId());
+        }
+        for (Placement p : placements.findByZoneIdInOrderByPlacementId(zoneIds.keySet())) {
+            placements.save(new Placement(zoneIds.get(p.getZoneId()), p.getSkuId(), p.getClassification(), p.getXMm(),
+                    p.getYMm(), p.getNotes()));
+        }
+        for (ReferenceBomLine l : bomLines.findByDesignIdOrderByLineNo(designId)) {
+            bomLines.save(new ReferenceBomLine(newId, l.getLineNo(),
+                    l.getLayoutId() == null ? null : layoutIds.get(l.getLayoutId()),
+                    l.getZoneId() == null ? null : zoneIds.get(l.getZoneId()), l.getSkuId(), l.getClassification(),
+                    l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(), l.getNotes()));
+        }
+        return copy;
+    }
+
+    private static String copyName(String name) {
+        int keep = Math.min(name.length(), NAME_MAX - COPY_SUFFIX.length());
+        return name.substring(0, keep) + COPY_SUFFIX;
+    }
+
+    private static String dxfKey(String designId, Long layoutId) {
+        return "designs/" + designId + "/layouts/" + layoutId + "/source.dxf";
+    }
+
     public void delete(String designId) {
         DesignTemplate design = getForUpdate(designId);
         if (design.getPublicationCount() > 0) {
             // Projects may trace to a publication of this design (sourcePublicationReference must stay resolvable).
             throw DesignProblem.conflict("DESIGN_WAS_PUBLISHED",
-                    "A design that has been published cannot be deleted; unpublish it instead");
+                    "A design that has been published cannot be deleted; withdraw it instead");
         }
         designs.delete(design);
     }
@@ -142,7 +203,7 @@ public class DesignService {
             throw DesignProblem.rejected("DXF_INVALID", "The DXF file is empty", List.of());
         }
         DxfDocument doc = parseDxf(content);
-        String key = "designs/" + designId + "/layouts/" + layout.getLayoutId() + "/source.dxf";
+        String key = dxfKey(designId, layout.getLayoutId());
         storage.put(StorageOwner.DESIGN, key, content, "application/dxf");
         layout.attachDxf(key, fileName == null ? "source.dxf" : fileName);
         design.touch();
@@ -446,6 +507,7 @@ public class DesignService {
 
     // ------------------------------------------------------------------ publication
 
+    /** Publishes a draft, or offers a withdrawn design again unchanged under the same publication reference. */
     public DesignTemplate publish(String designId) {
         // DP-1: the lock is taken before the state check and held through validation and the publication write, so
         // the validated state is the published state, and an edit that was waiting sees PUBLISHED and is refused.
@@ -461,6 +523,7 @@ public class DesignService {
         return design;
     }
 
+    /** Withdraws a design: new projects cannot select it, its content stays locked, existing projects keep it. */
     public DesignTemplate unpublish(String designId) {
         DesignTemplate design = getForUpdate(designId);
         if (design.getStatus() != DesignStatus.PUBLISHED) {
@@ -481,6 +544,10 @@ public class DesignService {
         List<ReferenceBomLine> lines = bomLines.findByDesignIdOrderByLineNo(design.getDesignId());
         List<String> blockers = new ArrayList<>(PublicationPolicy.structuralBlockers(designLayouts, zonesByLayout,
                 designPlacements.size(), lines.size()));
+        if (!design.isPublicationContentVerified()) {
+            blockers.add("This design was withdrawn before published designs were locked, so its content may differ "
+                    + "from publication " + design.getPublicationReference() + "; copy it as a new design instead");
+        }
 
         Set<String> skuIds = new HashSet<>();
         designPlacements.forEach(p -> skuIds.add(p.getSkuId()));
@@ -524,12 +591,14 @@ public class DesignService {
      * Loads the design under its row lock and checks that it may be edited. Every design mutation starts here, so
      * an edit and a publication on the same design cannot interleave: an edit that holds the lock completes before
      * publication validates, and an edit that waited for a publication sees PUBLISHED and is refused (DP-1).
+     * Withdrawn designs stay locked: a publication reference always means the same content.
      */
     private DesignTemplate editable(String designId) {
         DesignTemplate design = getForUpdate(designId);
         if (!design.editable()) {
-            // Published Design Truth is never modified in place (§19.3 #6); the Designer unpublishes to edit.
-            throw DesignProblem.conflict("DESIGN_PUBLISHED", "A published design cannot be modified; unpublish it first");
+            // Design Truth that has been published is never modified in place (§19.3 #6).
+            throw DesignProblem.conflict("DESIGN_PUBLISHED",
+                    "A design that has been published cannot be modified; copy it as a new design to make changes");
         }
         return design;
     }

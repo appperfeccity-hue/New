@@ -294,6 +294,7 @@ export interface ProjectDetail {
   sourceDesignName: string;
   sourcePublicationReference: string;
   sourceStillPublished: boolean;
+  sourceReferenceBomAvailable: boolean;
   actualBomState: ActualBomState;
   createdBy: string | null;
   createdAt: string;

@@ -137,10 +137,10 @@ export function ConsultantCanvas() {
           onValidate={(rows) => api.post<BomCalculationResult>(`${base}/actual-bom/preview`, { lines: toCommands(rows) })}
           onSave={async (rows) => project.setData(await api.put<ProjectDetail>(`${base}/actual-bom`, { lines: toCommands(rows) }))}
           extraActions={<>
-            {editable && <button className="btn" disabled={!p.sourceStillPublished} onClick={() => {
+            {editable && <button className="btn" disabled={!p.sourceReferenceBomAvailable} onClick={() => {
               if (confirm('Replace the Actual BOM with the source Reference BOM?')) act(() => api.post(`${base}/actual-bom/copy-reference`));
             }}>Copy Reference BOM</button>}
-            <button className="btn" disabled={!p.sourceStillPublished} onClick={async () => {
+            <button className="btn" disabled={!p.sourceReferenceBomAvailable} onClick={async () => {
               setError(null);
               try { setVariance(await api.get<VarianceReport>(`${base}/actual-bom/variance`)); } catch (e) { setError(e); }
             }}>Variance vs Reference</button>

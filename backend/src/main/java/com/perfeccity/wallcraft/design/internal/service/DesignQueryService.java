@@ -75,12 +75,23 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
     public List<ReferenceBomLineView> getReferenceBom(String designId) {
         return designs.findById(designId)
                 .filter(d -> d.getStatus() == DesignStatus.PUBLISHED)
-                .map(d -> bomLines.findByDesignIdOrderByLineNo(designId).stream()
-                        .map(l -> new ReferenceBomLineView(l.getLineNo(), l.getLayoutId(), l.getZoneId(), l.getSkuId(),
-                                l.getClassification(), l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(),
-                                l.getNotes()))
-                        .toList())
+                .map(d -> referenceBomLines(designId))
                 .orElse(List.of());
+    }
+
+    @Override
+    public Optional<List<ReferenceBomLineView>> getReferenceBomOfPublication(String designId, String publicationReference) {
+        return designs.findById(designId)
+                .filter(d -> d.getStatus() != DesignStatus.DRAFT && d.isPublicationContentVerified())
+                .filter(d -> d.getPublicationReference().equals(publicationReference))
+                .map(d -> referenceBomLines(designId));
+    }
+
+    private List<ReferenceBomLineView> referenceBomLines(String designId) {
+        return bomLines.findByDesignIdOrderByLineNo(designId).stream()
+                .map(l -> new ReferenceBomLineView(l.getLineNo(), l.getLayoutId(), l.getZoneId(), l.getSkuId(),
+                        l.getClassification(), l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(), l.getNotes()))
+                .toList();
     }
 
     // ------------------------------------------------------------------ Designer workspace

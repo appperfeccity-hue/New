@@ -40,6 +40,10 @@ public class DesignTemplate {
     @Column(name = "published_at")
     private Instant publishedAt;
 
+    /** False only for designs already withdrawn before V7, whose content may differ from their last publication. */
+    @Column(name = "publication_content_verified", nullable = false)
+    private boolean publicationContentVerified = true;
+
     @Column(name = "created_by")
     private String createdBy;
 
@@ -68,15 +72,21 @@ public class DesignTemplate {
         touch();
     }
 
-    /** Publication: a new traceable publication reference; designId is unchanged (BR-40, BR-41). */
+    /**
+     * Publication (BR-40, BR-41). The first one issues the traceable publication reference. A withdrawn design is
+     * locked, so offering it again is the same publication and keeps the same reference, count and date.
+     */
     public void publish() {
-        this.publicationCount++;
-        this.publicationReference = designId + "-P" + publicationCount;
-        this.publishedAt = Instant.now();
+        if (status == DesignStatus.DRAFT) {
+            this.publicationCount++;
+            this.publicationReference = designId + "-P" + publicationCount;
+            this.publishedAt = Instant.now();
+        }
         this.status = DesignStatus.PUBLISHED;
         touch();
     }
 
+    /** Withdraws the design from new projects. Its content stays locked. */
     public void unpublish() {
         this.status = DesignStatus.UNPUBLISHED;
         touch();
@@ -87,7 +97,7 @@ public class DesignTemplate {
     }
 
     public boolean editable() {
-        return status != DesignStatus.PUBLISHED;
+        return status == DesignStatus.DRAFT;
     }
 
     public String getDesignId() {
@@ -120,6 +130,10 @@ public class DesignTemplate {
 
     public Instant getPublishedAt() {
         return publishedAt;
+    }
+
+    public boolean isPublicationContentVerified() {
+        return publicationContentVerified;
     }
 
     public String getCreatedBy() {

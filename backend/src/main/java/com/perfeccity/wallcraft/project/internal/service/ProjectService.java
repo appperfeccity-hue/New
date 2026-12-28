@@ -188,7 +188,7 @@ public class ProjectService {
         List<ReferenceBomApi.ReferenceBomLineView> ref = sourceDesigns
                 .referenceBom(p.getSourceDesignId(), p.getSourcePublicationReference())
                 .orElseThrow(() -> ProjectProblem.conflict("SOURCE_UNAVAILABLE",
-                        "The source publication is no longer published; its Reference BOM cannot be read"));
+                        "The content of the source publication is no longer available; its Reference BOM cannot be read"));
         bomLines.deleteAllForProject(p.getConfigurationDesignId());
         p.touch();
         return bomLines.saveAll(ref.stream().map(l -> new ActualBomLine(p.getConfigurationDesignId(), l.lineNo(),
@@ -303,7 +303,7 @@ public class ProjectService {
         List<ReferenceBomApi.ReferenceBomLineView> ref = sourceDesigns
                 .referenceBom(p.getSourceDesignId(), p.getSourcePublicationReference())
                 .orElseThrow(() -> ProjectProblem.conflict("SOURCE_UNAVAILABLE",
-                        "The source publication is no longer published; variance cannot be reported"));
+                        "The content of the source publication is no longer available; variance cannot be reported"));
         List<ActualBomLine> actual = bomLines.findByConfigurationDesignIdOrderByLineNo(id);
         Set<String> skuIds = new HashSet<>();
         ref.forEach(l -> skuIds.add(l.skuId()));

@@ -23,10 +23,15 @@ public class SourceDesignResolver {
         return publishedDesigns.getPublished(designId);
     }
 
-    /** The Reference BOM of the same publication the project was created from, if it is still published. */
-    public Optional<List<ReferenceBomApi.ReferenceBomLineView>> referenceBom(String designId, String publicationReference) {
+    /** True while the publication the project was created from can still be selected for new projects. */
+    public boolean stillPublished(String designId, String publicationReference) {
         return publishedDesigns.getPublished(designId)
                 .filter(d -> publicationReference.equals(d.reference().publicationReference()))
-                .map(d -> referenceBoms.getReferenceBom(designId));
+                .isPresent();
+    }
+
+    /** The Reference BOM of the publication the project was created from, also after that design is withdrawn. */
+    public Optional<List<ReferenceBomApi.ReferenceBomLineView>> referenceBom(String designId, String publicationReference) {
+        return referenceBoms.getReferenceBomOfPublication(designId, publicationReference);
     }
 }
