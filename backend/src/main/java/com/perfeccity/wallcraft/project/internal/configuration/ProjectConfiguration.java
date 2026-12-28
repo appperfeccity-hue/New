@@ -71,6 +71,16 @@ public class ProjectConfiguration {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Purpose and shape of the customer's wall, as plain facts (C5). There is no wall identifier. */
+    @Column(name = "wall_purpose")
+    private String wallPurpose;
+
+    @Column(name = "wall_type")
+    private String wallType;
+
+    @Column(name = "furniture_checked", nullable = false)
+    private boolean furnitureChecked;
+
     protected ProjectConfiguration() {
     }
 
@@ -94,6 +104,30 @@ public class ProjectConfiguration {
         this.siteName = siteName;
         this.siteAddress = siteAddress;
         touch();
+    }
+
+    public void stateWall(String wallPurpose, String wallType) {
+        this.wallPurpose = wallPurpose;
+        this.wallType = wallType;
+        touch();
+    }
+
+    /** A wall, Zone or furniture change makes an earlier confirmation out of date. */
+    public void furnitureChecked(boolean checked) {
+        this.furnitureChecked = checked;
+        touch();
+    }
+
+    public String getWallPurpose() {
+        return wallPurpose;
+    }
+
+    public String getWallType() {
+        return wallType;
+    }
+
+    public boolean isFurnitureChecked() {
+        return furnitureChecked;
     }
 
     public void markValidated() {

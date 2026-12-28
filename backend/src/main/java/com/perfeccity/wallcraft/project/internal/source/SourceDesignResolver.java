@@ -23,6 +23,11 @@ public class SourceDesignResolver {
         return publishedDesigns.getPublished(designId);
     }
 
+    /** The publication the project was created from, also after that design is withdrawn. */
+    public Optional<PublishedDesignApi.PublishedDesign> publication(String designId, String publicationReference) {
+        return publishedDesigns.getPublication(designId, publicationReference);
+    }
+
     /** True while the publication the project was created from can still be selected for new projects. */
     public boolean stillPublished(String designId, String publicationReference) {
         return publishedDesigns.getPublished(designId)

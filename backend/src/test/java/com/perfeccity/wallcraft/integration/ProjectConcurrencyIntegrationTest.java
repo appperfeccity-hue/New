@@ -72,7 +72,8 @@ class ProjectConcurrencyIntegrationTest {
         assertEditCannotLandAfterProtection(id, "project.actual_bom_line",
                 () -> fx.call(put("/api/project/projects/" + id + "/actual-bom"), "consultant", Map.of("lines", List.of(
                         line(1, design.layoutId(), design.firstZoneId(), PRIMARY, "PRIMARY", 999, "PCS", null, true),
-                        line(3, design.layoutId(), null, ADHESIVE, null, 99, "TUBE", null, true)))));
+                        line(3, design.layoutId(), null, ADHESIVE, null, 99, "TUBE", null, true),
+                        FlowFixtures.otherPanels(design, true).get(0), FlowFixtures.otherPanels(design, true).get(1)))));
     }
 
     @Test

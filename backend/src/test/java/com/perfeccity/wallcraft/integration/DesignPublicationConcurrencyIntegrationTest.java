@@ -91,8 +91,8 @@ class DesignPublicationConcurrencyIntegrationTest {
         assertThat(content(now)).isEqualTo(content(body(r.second())));
 
         // A consumer of the publication gets exactly the published content, and it stays that way.
-        JsonNode project = fx.ok(post("/api/project/projects"), "consultant", Map.of("designId", draft.designId(),
-                "name", "Consumer", "siteName", "S", "siteAddress", "A", "copyReferenceBom", true));
+        JsonNode project = fx.ok(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
+                draft.designId(), true));
         assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(draft.designId() + "-P1");
         assertThat(projectBom(project)).containsExactly("1:999.0", "3:99.0");
         assertStatus(saveEditedBom(), 409, "late save");
@@ -128,8 +128,8 @@ class DesignPublicationConcurrencyIntegrationTest {
         assertThat(placements(now, 1)).contains(OPTION + ":OPTION");
         assertThat(content(now)).isEqualTo(content(body(r.second())));
 
-        JsonNode project = fx.ok(post("/api/project/projects"), "consultant", Map.of("designId", draft.designId(),
-                "name", "Consumer", "siteName", "S", "siteAddress", "A", "copyReferenceBom", true));
+        JsonNode project = fx.ok(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
+                draft.designId(), true));
         assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(draft.designId() + "-P1");
         // Publishing again is refused; the reference P1 is never issued a second time.
         assertConflict(publish(), "ALREADY_PUBLISHED");

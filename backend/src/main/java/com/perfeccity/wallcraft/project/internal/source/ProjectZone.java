@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Read-only snapshot of a source Zone as published (consumed through {@code design :: api}). It is not
  * authoritative Zone data: the Consultant cannot create or modify the Designer-owned zone topology (BR-52), and
- * the snapshot is never written back.
+ * the snapshot is never written back. Only the size this Zone has in the project is Project Truth.
  */
 @Entity
 @Table(name = "project_zone", schema = "project")
@@ -45,6 +45,13 @@ public class ProjectZone {
     @Column(columnDefinition = "jsonb", nullable = false, updatable = false)
     private List<List<Double>> polygon;
 
+    /** Size in this project; null until the wall is entered, and for a Zone that is not rectangular. */
+    @Column(name = "width_mm")
+    private BigDecimal widthMm;
+
+    @Column(name = "height_mm")
+    private BigDecimal heightMm;
+
     protected ProjectZone() {
     }
 
@@ -56,6 +63,24 @@ public class ProjectZone {
         this.label = label;
         this.areaMm2 = areaMm2;
         this.polygon = List.copyOf(polygon);
+    }
+
+    public void resize(BigDecimal widthMm, BigDecimal heightMm) {
+        this.widthMm = widthMm;
+        this.heightMm = heightMm;
+    }
+
+    public BigDecimal getWidthMm() {
+        return widthMm;
+    }
+
+    public BigDecimal getHeightMm() {
+        return heightMm;
+    }
+
+    /** Area in the project: its own size, or the published area for a Zone that cannot be resized. */
+    public BigDecimal projectAreaMm2() {
+        return widthMm == null ? areaMm2 : widthMm.multiply(heightMm);
     }
 
     public Long getId() {

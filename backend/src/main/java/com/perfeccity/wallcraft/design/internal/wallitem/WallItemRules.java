@@ -50,21 +50,32 @@ public final class WallItemRules {
         }
     }
 
+    /** A problem and the positions in the given list of the one or two items that cause it. */
+    public record Finding(String message, List<Integer> items) {
+    }
+
     public static List<String> check(String layoutLabel, BigDecimal wallWidth, BigDecimal wallHeight, List<Item> items) {
-        List<String> v = new ArrayList<>();
+        return findings(layoutLabel, wallWidth, wallHeight, items).stream().map(Finding::message).toList();
+    }
+
+    public static List<Finding> findings(String layoutLabel, BigDecimal wallWidth, BigDecimal wallHeight,
+                                         List<Item> items) {
+        List<Finding> v = new ArrayList<>();
         String wall = "Wall of layout " + layoutLabel + ": ";
         for (int i = 0; i < items.size(); i++) {
             Item a = items.get(i);
             if (!a.body().inside(wallWidth, wallHeight)) {
-                v.add(wall + a.at() + " extends past the wall");
+                v.add(new Finding(wall + a.at() + " extends past the wall", List.of(i)));
             } else if (!a.space().inside(wallWidth, wallHeight)) {
-                v.add(wall + a.at() + " does not have its clearance within the wall");
+                v.add(new Finding(wall + a.at() + " does not have its clearance within the wall", List.of(i)));
             }
-            for (Item b : items.subList(i + 1, items.size())) {
+            for (int j = i + 1; j < items.size(); j++) {
+                Item b = items.get(j);
                 if (a.body().overlaps(b.body())) {
-                    v.add(wall + a.at() + " overlaps " + b.at());
+                    v.add(new Finding(wall + a.at() + " overlaps " + b.at(), List.of(i, j)));
                 } else if (a.space().overlaps(b.body()) || b.space().overlaps(a.body())) {
-                    v.add(wall + a.at() + " and " + b.at() + " are too close: a recorded clearance is not free");
+                    v.add(new Finding(wall + a.at() + " and " + b.at() + " are too close: a recorded clearance is not free",
+                            List.of(i, j)));
                 }
             }
         }

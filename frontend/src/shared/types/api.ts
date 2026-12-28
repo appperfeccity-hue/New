@@ -312,6 +312,20 @@ export interface ProjectPlacement {
   xMm: number | null;
   yMm: number | null;
   notes: string | null;
+  /** Colour chosen for this project; null means the designed colour. */
+  chosenSkuId: string | null;
+  offeredColours: string[];
+}
+
+export interface ProjectWallItem extends WallItem {
+  included: boolean;
+}
+
+/** What still stops approval, and who can resolve it. */
+export interface CheckFinding {
+  code: string;
+  message: string;
+  resolution: 'CONSULTANT' | 'DESIGNER' | 'ADMIN' | 'OPEN_DECISION';
 }
 
 export interface ProjectZone {
@@ -319,6 +333,10 @@ export interface ProjectZone {
   label: string;
   areaMm2: number;
   polygon: [number, number][];
+  /** Size in this project; null until the wall is entered, and for a zone that is not rectangular. */
+  widthMm: number | null;
+  heightMm: number | null;
+  limits: ZoneLimits | null;
   placements: ProjectPlacement[];
 }
 
@@ -329,8 +347,11 @@ export interface ProjectLayout {
   designHeightMm: number;
   actualWidthMm: number | null;
   actualHeightMm: number | null;
+  wallWidthMm: number | null;
+  wallHeightMm: number | null;
+  publishedWall: WallView | null;
   zones: ProjectZone[];
-  wallItems: WallItem[];
+  wallItems: ProjectWallItem[];
 }
 
 export interface ProjectBomLine {
@@ -375,6 +396,11 @@ export interface ProjectDetail {
   protectedBy: string | null;
   protectedAt: string | null;
   protectionReference: string | null;
+  wallPurpose: string | null;
+  wallType: string | null;
+  furnitureChecked: boolean;
+  /** Null once the Actual BOM is approved. */
+  findings: CheckFinding[] | null;
   layouts: ProjectLayout[];
   adaptations: { id: number; sourceLayoutId: number | null; category: string; description: string; createdAt: string }[];
   actualBom: ProjectBomLine[];

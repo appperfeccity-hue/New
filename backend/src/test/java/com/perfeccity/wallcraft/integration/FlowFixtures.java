@@ -28,7 +28,8 @@ final class FlowFixtures {
     static final String OPTION = "LIT-PLIGHT-L01-STD";
     static final String ADHESIVE = "ACC-ADH-A01-STD";
 
-    record Published(String designId, long layoutId, long firstZoneId) {
+    /** {@code zoneIds}: the first two Zones hold {@link #PRIMARY}, the third {@link #PRIMARY_ALT}. */
+    record Published(String designId, long layoutId, long firstZoneId, List<Long> zoneIds) {
     }
 
     private final MockMvc mvc;
@@ -92,12 +93,16 @@ final class FlowFixtures {
         ok(put("/api/design/designs/" + designId + "/reference-bom"), "designer", Map.of("lines", List.of(
                 line(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null, false),
                 line(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1, false),
-                line(3, layoutId, null, ADHESIVE, null, 6, "TUBE", null, false))));
+                line(3, layoutId, null, ADHESIVE, null, 6, "TUBE", null, false),
+                line(4, layoutId, zones.get(1).get("zoneId").asLong(), PRIMARY, "PRIMARY", 24, "PCS", null, false),
+                line(5, layoutId, zones.get(2).get("zoneId").asLong(), PRIMARY_ALT, "PRIMARY", 24, "PCS", null, false))));
         stateFacts(designId);
-        return new Published(designId, layoutId, z1);
+        List<Long> zoneIds = new ArrayList<>();
+        zones.forEach(z -> zoneIds.add(z.get("zoneId").asLong()));
+        return new Published(designId, layoutId, z1, List.copyOf(zoneIds));
     }
 
-    /** States the facts a design needs for publication (step 3A), with every Zone fixed at its drawn size. */
+    /** States the facts a design needs for publication (step 3A); each Zone may differ by a fifth from its drawn size. */
     void stateFacts(String designId) throws Exception {
         String base = "/api/design/designs/" + designId;
         JsonNode d = ok(put(base + "/facts"), "designer",
@@ -108,20 +113,34 @@ final class FlowFixtures {
                     "xMm", 100, "yMm", 0));
             for (JsonNode z : l.get("zones")) {
                 ok(put(base + "/zones/" + z.get("zoneId").asLong() + "/limits"), "designer", Map.of(
-                        "minWidthMm", z.get("drawnWidthMm"), "maxWidthMm", z.get("drawnWidthMm"),
-                        "minHeightMm", z.get("drawnHeightMm"), "maxHeightMm", z.get("drawnHeightMm")));
+                        "minWidthMm", z.get("drawnWidthMm").asDouble() * 0.8,
+                        "maxWidthMm", z.get("drawnWidthMm").asDouble() * 1.2,
+                        "minHeightMm", z.get("drawnHeightMm").asDouble() * 0.8,
+                        "maxHeightMm", z.get("drawnHeightMm").asDouble() * 1.2));
             }
         }
     }
 
-    /** A PREPARED project owned by {@code user}, with the Reference BOM copied and actual dimensions set. */
+    /** A valid request for a project from a fixture design, for the wall that design was made for. */
+    static Map<String, Object> projectRequest(String designId, boolean copyReferenceBom) {
+        return Map.of("designId", designId, "name", "Fixture project", "siteName", "Site", "siteAddress", "Address",
+                "wallPurpose", "TV_UNIT", "wallType", "STRAIGHT", "copyReferenceBom", copyReferenceBom);
+    }
+
+    /** The panel lines of the second and third Zone, which every BOM needs to cover the wall. */
+    static List<Map<String, Object>> otherPanels(Published d, boolean project) {
+        return List.of(line(4, d.layoutId(), d.zoneIds().get(1), PRIMARY, "PRIMARY", 24, "PCS", null, project),
+                line(5, d.layoutId(), d.zoneIds().get(2), PRIMARY_ALT, "PRIMARY", 24, "PCS", null, project));
+    }
+
+    /** A PREPARED project owned by {@code user}: Reference BOM copied, customer's wall as large as the published one. */
     String preparedProject(String user, Published design) throws Exception {
-        JsonNode p = ok(post("/api/project/projects"), user, Map.of("designId", design.designId(), "name", "Fixture project",
-                "siteName", "Site", "siteAddress", "Address", "copyReferenceBom", true));
+        JsonNode p = ok(post("/api/project/projects"), user, projectRequest(design.designId(), true));
         String id = p.get("configurationDesignId").asText();
         for (JsonNode l : p.get("layouts")) {
-            ok(put("/api/project/projects/" + id + "/layouts/" + l.get("sourceLayoutId").asLong() + "/dimensions"), user,
-                    Map.of("actualWidthMm", 3980, "actualHeightMm", 2790));
+            ok(put("/api/project/projects/" + id + "/layouts/" + l.get("sourceLayoutId").asLong() + "/wall"), user,
+                    Map.of("wallWidthMm", l.get("publishedWall").get("widthMm"),
+                            "wallHeightMm", l.get("publishedWall").get("heightMm")));
         }
         return id;
     }

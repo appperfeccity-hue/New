@@ -16,10 +16,13 @@ import com.perfeccity.wallcraft.project.internal.persistence.ProjectConfiguratio
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectLayoutRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectPlacementRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectTpsDocumentRepository;
+import com.perfeccity.wallcraft.project.internal.persistence.ProjectColourRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectWallItemRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectZoneRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.SiteAdaptationRepository;
 import com.perfeccity.wallcraft.project.internal.placement.ActualPlacementRules;
+import com.perfeccity.wallcraft.project.internal.check.ProjectCheck;
+import com.perfeccity.wallcraft.project.internal.placement.ProjectColour;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectPlacement;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectWallItem;
 import com.perfeccity.wallcraft.project.internal.source.ProjectZone;
@@ -32,6 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -52,6 +56,8 @@ public class ProjectService {
     private final ProjectZoneRepository zones;
     private final ProjectPlacementRepository placements;
     private final ProjectWallItemRepository wallItems;
+    private final ProjectColourRepository colours;
+    private final ProjectCheck check;
     private final SiteAdaptationRepository adaptations;
     private final ActualBomLineRepository bomLines;
     private final ProjectTpsDocumentRepository tpsDocuments;
@@ -62,7 +68,7 @@ public class ProjectService {
 
     public ProjectService(ProjectConfigurationRepository projects, ProjectLayoutRepository layouts,
                           ProjectZoneRepository zones, ProjectPlacementRepository placements,
-                          ProjectWallItemRepository wallItems,
+                          ProjectWallItemRepository wallItems, ProjectColourRepository colours, ProjectCheck check,
                           SiteAdaptationRepository adaptations, ActualBomLineRepository bomLines,
                           ProjectTpsDocumentRepository tpsDocuments, SourceDesignResolver sourceDesigns,
                           ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps) {
@@ -71,6 +77,8 @@ public class ProjectService {
         this.zones = zones;
         this.placements = placements;
         this.wallItems = wallItems;
+        this.colours = colours;
+        this.check = check;
         this.adaptations = adaptations;
         this.bomLines = bomLines;
         this.tpsDocuments = tpsDocuments;
@@ -98,10 +106,12 @@ public class ProjectService {
                     + "their wall purpose, room, lighting, wall size and Zone limits. The Designer must copy it, "
                     + "complete the copy and publish that", List.of());
         }
+        requireSameWall(design, c.wallPurpose(), c.wallType());
         String id = String.format("PRJ-%05d", projects.nextConfigurationNumber());
         ProjectConfiguration project = projects.save(new ProjectConfiguration(id, c.name().trim(), c.siteName(),
                 c.siteAddress(), design.reference().designId(), design.reference().publicationReference(),
                 design.reference().name(), currentUser()));
+        project.stateWall(c.wallPurpose(), c.wallType());
         for (PublishedDesignApi.LayoutView l : design.layouts()) {
             layouts.save(new ProjectLayout(id, l.layoutId(), l.label(), l.widthMm(), l.heightMm()));
             for (PublishedDesignApi.WallItemView i : l.wallItems()) {
@@ -134,19 +144,156 @@ public class ProjectService {
 
     // ------------------------------------------------------------------ configuration
 
-    public ProjectLayout setDimensions(String id, long sourceLayoutId, ProjectCommands.ActualDimensions c) {
+    /** States the customer's wall for a project created before this was asked. It must match the design. */
+    public ProjectConfiguration stateWall(String id, ProjectCommands.StateWall c) {
         ProjectConfiguration p = preparing(id);
-        ProjectLayout layout = layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
+        requireSameWall(source(p), c.wallPurpose(), c.wallType());
+        p.stateWall(c.wallPurpose(), c.wallType());
+        return p;
+    }
+
+    /** The wall and its shape decide which design may be used (contract 2); the room never does. */
+    private static void requireSameWall(PublishedDesignApi.PublishedDesign design, String wallPurpose, String wallType) {
+        List<String> v = new ArrayList<>();
+        if (wallPurpose == null || wallType == null) {
+            v.add("State the purpose and shape of the customer's wall");
+        } else {
+            if (!wallPurpose.equals(design.reference().wallPurpose())) {
+                v.add("The design is for wall purpose " + design.reference().wallPurpose() + ", not " + wallPurpose);
+            }
+            if (!wallType.equals(design.reference().wallType())) {
+                v.add("The design is for wall shape " + design.reference().wallType() + ", not " + wallType);
+            }
+        }
+        if (!v.isEmpty()) {
+            throw ProjectProblem.rejected("DESIGN_DOES_NOT_FIT_WALL", "This design cannot be used for this wall", v);
+        }
+    }
+
+    /**
+     * Enters the customer's wall. The Layout and its rectangular Zones follow in the published proportion, width and height
+     * each on their own, to a thousandth of a millimetre. Zone sizes entered earlier for this Layout are replaced.
+     */
+    public ProjectLayout enterWall(String id, long sourceLayoutId, ProjectCommands.EnterWall c) {
+        ProjectConfiguration p = preparing(id);
+        ProjectLayout layout = layout(id, sourceLayoutId);
+        PublishedDesignApi.LayoutView drawn = drawn(p, sourceLayoutId);
+        if (invalid(c.wallWidthMm()) || invalid(c.wallHeightMm())) {
+            throw ProjectProblem.rejected("WALL_INVALID", "Wall width and height must be above 0, up to 100 000 mm", List.of());
+        }
+        BigDecimal designWidth = drawn.wall().widthMm();
+        BigDecimal designHeight = drawn.wall().heightMm();
+        layout.putOnWall(c.wallWidthMm(), c.wallHeightMm(), inProportion(drawn.widthMm(), c.wallWidthMm(), designWidth),
+                inProportion(drawn.heightMm(), c.wallHeightMm(), designHeight));
+        Map<Long, ProjectZone> own = zonesOf(id, sourceLayoutId);
+        drawn.zones().stream().filter(z -> z.limits() != null).forEach(z -> own.get(z.zoneId()).resize(
+                inProportion(BigDecimal.valueOf(z.drawnWidthMm()), c.wallWidthMm(), designWidth),
+                inProportion(BigDecimal.valueOf(z.drawnHeightMm()), c.wallHeightMm(), designHeight)));
+        p.furnitureChecked(false);
+        return layout;
+    }
+
+    /** Stores the sizes as typed. Whether they fit is answered by the check; nothing is corrected or redistributed. */
+    public void resizeZones(String id, long sourceLayoutId, ProjectCommands.ResizeZones c) {
+        ProjectConfiguration p = preparing(id);
+        if (layout(id, sourceLayoutId).getWallWidthMm() == null) {
+            throw ProjectProblem.rejected("ZONES_INVALID", "Enter the customer's wall first", List.of());
+        }
+        Set<Long> expected = drawn(p, sourceLayoutId).zones().stream().filter(z -> z.limits() != null)
+                .map(PublishedDesignApi.ZoneView::zoneId).collect(Collectors.toSet());
+        List<String> v = new ArrayList<>();
+        if (c.zones().size() != expected.size()
+                || !expected.equals(c.zones().stream().map(ProjectCommands.ZoneSize::zoneId).collect(Collectors.toSet()))) {
+            v.add("Give one size for each rectangular Zone of the Layout, and for no other Zone");
+        }
+        if (c.zones().stream().anyMatch(z -> invalid(z.widthMm()) || invalid(z.heightMm()))) {
+            v.add("Zone width and height must be above 0, up to 100 000 mm");
+        }
+        if (!v.isEmpty()) {
+            throw ProjectProblem.rejected("ZONES_INVALID", "The Zone sizes were not saved", v);
+        }
+        Map<Long, ProjectZone> own = zonesOf(id, sourceLayoutId);
+        c.zones().forEach(z -> own.get(z.zoneId()).resize(z.widthMm(), z.heightMm()));
+        p.furnitureChecked(false);
+    }
+
+    /** Chooses one of the colours the design offers for a wall panel. The Designer's placement is not changed. */
+    public void chooseColour(String id, long placementId, ProjectCommands.ChooseColour c) {
+        ProjectConfiguration p = preparing(id);
+        ProjectPlacement placement = placements.findById(placementId)
+                .filter(x -> x.getConfigurationDesignId().equals(id))
+                .orElseThrow(() -> ProjectProblem.notFound("Placement " + placementId));
+        if (c.skuId() == null || c.skuId().equals(placement.getSkuId())) {
+            colours.findById(placementId).ifPresent(colours::delete);
+        } else {
+            boolean offered = drawn(p, placement.getSourceLayoutId()).zones().stream()
+                    .flatMap(z -> z.placements().stream())
+                    .filter(x -> x.placementId() == placement.getSourcePlacementId())
+                    .anyMatch(x -> x.offeredColours().contains(c.skuId()));
+            if (!offered) {
+                throw ProjectProblem.rejected("COLOUR_NOT_OFFERED", "The design does not offer " + c.skuId()
+                        + " for this wall panel", List.of());
+            }
+            colours.save(new ProjectColour(placementId, id, c.skuId()));
+        }
+        p.touch();
+    }
+
+    /** Leaves an optional item out, or takes it back. Nobody moves furniture in a project. */
+    public void includeItem(String id, long wallItemId, ProjectCommands.IncludeItem c) {
+        ProjectConfiguration p = preparing(id);
+        ProjectWallItem item = wallItems.findByConfigurationDesignIdOrderById(id).stream()
+                .filter(i -> i.getId() == wallItemId).findFirst()
+                .orElseThrow(() -> ProjectProblem.notFound("Wall item " + wallItemId));
+        if (item.isRequired() && !c.included()) {
+            throw ProjectProblem.rejected("ITEM_REQUIRED", item.getSkuId() + " is required by the design and cannot be left out",
+                    List.of());
+        }
+        item.include(c.included());
+        p.furnitureChecked(false);
+    }
+
+    public ProjectConfiguration checkFurniture(String id, ProjectCommands.CheckFurniture c) {
+        ProjectConfiguration p = preparing(id);
+        p.furnitureChecked(c.checked());
+        return p;
+    }
+
+    private PublishedDesignApi.PublishedDesign source(ProjectConfiguration p) {
+        PublishedDesignApi.PublishedDesign d = sourceDesigns
+                .publication(p.getSourceDesignId(), p.getSourcePublicationReference())
+                .orElseThrow(() -> ProjectProblem.conflict("SOURCE_UNAVAILABLE",
+                        "The content of the source publication is no longer available"));
+        if (!d.reference().selectable()) {
+            throw ProjectProblem.conflict("DESIGN_INCOMPLETE", "The source design does not state its walls and Zone limits. "
+                    + "The Designer must complete a copy, and a new project must start from it");
+        }
+        return d;
+    }
+
+    private PublishedDesignApi.LayoutView drawn(ProjectConfiguration p, long sourceLayoutId) {
+        return source(p).layouts().stream().filter(l -> l.layoutId() == sourceLayoutId).findFirst()
+                .orElseThrow(() -> ProjectProblem.notFound("Layout " + sourceLayoutId));
+    }
+
+    private ProjectLayout layout(String id, long sourceLayoutId) {
+        return layouts.findByConfigurationDesignIdOrderByLabel(id).stream()
                 .filter(l -> l.getSourceLayoutId() == sourceLayoutId).findFirst()
                 .orElseThrow(() -> ProjectProblem.notFound("Layout " + sourceLayoutId));
-        if (c.actualWidthMm() == null || c.actualHeightMm() == null || c.actualWidthMm().signum() <= 0
-                || c.actualHeightMm().signum() <= 0 || c.actualWidthMm().compareTo(BigDecimal.valueOf(100_000)) > 0
-                || c.actualHeightMm().compareTo(BigDecimal.valueOf(100_000)) > 0) {
-            throw ProjectProblem.rejected("DIMENSIONS_INVALID", "Actual dimensions must be between 0 and 100 000 mm", List.of());
-        }
-        layout.setActualDimensions(c.actualWidthMm(), c.actualHeightMm());
-        p.touch();
-        return layout;
+    }
+
+    private Map<Long, ProjectZone> zonesOf(String id, long sourceLayoutId) {
+        return zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
+                .filter(z -> z.getSourceLayoutId() == sourceLayoutId)
+                .collect(Collectors.toMap(ProjectZone::getSourceZoneId, Function.identity()));
+    }
+
+    private static BigDecimal inProportion(BigDecimal drawn, BigDecimal wall, BigDecimal drawnFor) {
+        return drawn.multiply(wall).divide(drawnFor, 3, RoundingMode.HALF_UP);
+    }
+
+    private static boolean invalid(BigDecimal mm) {
+        return mm == null || mm.signum() <= 0 || mm.compareTo(BigDecimal.valueOf(100_000)) > 0;
     }
 
     private Set<String> zoneKeys(String id) {
@@ -163,13 +310,13 @@ public class ProjectService {
         Map<Long, String> zoneLabel = zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id).stream()
                 .collect(Collectors.toMap(ProjectZone::getSourceZoneId, ProjectZone::getLabel));
         List<ProjectPlacement> all = placements.findByConfigurationDesignIdOrderById(id);
-        Map<String, ProductSpecification> specs = products.getProducts(all.stream().map(ProjectPlacement::getSkuId)
-                .collect(Collectors.toSet()));
+        Map<Long, String> skus = check.skuByPlacement(id);
+        Map<String, ProductSpecification> specs = products.getProducts(new HashSet<>(skus.values()));
         return all.stream()
                 .map(pl -> new ActualPlacementRules.Fact(layoutLabel.get(pl.getSourceLayoutId()),
                         zoneLabel.get(pl.getSourceZoneId()),
-                        pl.getSkuId(), pl.getClassification(),
-                        specs.containsKey(pl.getSkuId()) ? specs.get(pl.getSkuId()).primaryRole() : null))
+                        skus.get(pl.getId()), pl.getClassification(),
+                        specs.containsKey(skus.get(pl.getId())) ? specs.get(skus.get(pl.getId())).primaryRole() : null))
                 .toList();
     }
 
@@ -350,12 +497,13 @@ public class ProjectService {
         }
         List<ActualBomLine> lines = bomLines.findByConfigurationDesignIdOrderByLineNo(id);
         List<ProjectPlacement> projectPlacements = placements.findByConfigurationDesignIdOrderById(id);
-        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(id);
-        Set<String> skuIds = Stream.of(lines.stream().map(ActualBomLine::getSkuId),
-                projectPlacements.stream().map(ProjectPlacement::getSkuId), items.stream().map(ProjectWallItem::getSkuId))
+        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(id).stream()
+                .filter(ProjectWallItem::isIncluded).toList();
+        Map<Long, String> skus = check.skuByPlacement(id);
+        Set<String> skuIds = Stream.of(lines.stream().map(ActualBomLine::getSkuId), skus.values().stream(), items.stream().map(ProjectWallItem::getSkuId))
                 .flatMap(Function.identity()).collect(Collectors.toSet());
         var request = TpsRequestFactory.build(p, layouts.findByConfigurationDesignIdOrderByLabel(id),
-                zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id), projectPlacements, items,
+                zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id), projectPlacements, skus, items,
                 adaptations.findByConfigurationDesignIdOrderById(id), lines, products.getProducts(skuIds));
         TpsDocumentReference reference = tps.generate(request);
         tpsDocuments.save(new ProjectTpsDocument(reference.documentId(), id, p.getProtectionReference(), currentUser()));
@@ -378,18 +526,20 @@ public class ProjectService {
         v.addAll(ActualBomValidation.describe(previewActualBom(p.getConfigurationDesignId(), commands)));
         v.addAll(ActualPlacementRules.check(placementFacts(p.getConfigurationDesignId()),
                 zoneKeys(p.getConfigurationDesignId())));
-        Map<String, ProductSpecification> specs = products.getProducts(placements
-                .findByConfigurationDesignIdOrderById(p.getConfigurationDesignId()).stream()
-                .map(ProjectPlacement::getSkuId).collect(Collectors.toSet()));
+        check.check(p).forEach(f -> v.add(f.message()));
+        Map<Long, String> skus = check.skuByPlacement(p.getConfigurationDesignId());
+        Map<String, ProductSpecification> specs = products.getProducts(new HashSet<>(skus.values()));
         placements.findByConfigurationDesignIdOrderById(p.getConfigurationDesignId()).forEach(pl -> {
-            ProductSpecification s = specs.get(pl.getSkuId());
+            String sku = skus.get(pl.getId());
+            ProductSpecification s = specs.get(sku);
             if (s == null || !s.active()) {
-                v.add("Placement SKU " + pl.getSkuId() + " is not an active product");
+                v.add("Placement SKU " + sku + " is not an active product");
             } else if ("PRIMARY".equals(pl.getClassification()) && s.primaryRole() == null) {
-                v.add("Placement SKU " + pl.getSkuId() + " has no Product Role; Admin must assign one");
+                v.add("Placement SKU " + sku + " has no Product Role; Admin must assign one");
             }
         });
-        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(p.getConfigurationDesignId());
+        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(p.getConfigurationDesignId())
+                .stream().filter(ProjectWallItem::isIncluded).toList();
         Map<String, ProductSpecification> itemSpecs = products.getProducts(items.stream().map(ProjectWallItem::getSkuId)
                 .collect(Collectors.toSet()));
         items.stream().map(ProjectWallItem::getSkuId).distinct()

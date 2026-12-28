@@ -125,8 +125,8 @@ class PublishedDesignStaysFixedIntegrationTest {
     @Test
     void aNewProjectCannotStartFromAWithdrawnDesign() throws Exception {
         withdraw();
-        MvcResult r = fx.call(post("/api/project/projects"), "consultant", Map.of("designId", source.designId(),
-                "name", "Too late", "siteName", "Site", "siteAddress", "Address", "copyReferenceBom", false));
+        MvcResult r = fx.call(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
+                source.designId(), false));
         assertThat(r.getResponse().getStatus()).isEqualTo(422);
         assertThat(body(r).get("code").asText()).isEqualTo("DESIGN_NOT_PUBLISHED");
     }

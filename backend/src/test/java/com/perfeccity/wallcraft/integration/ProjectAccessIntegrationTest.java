@@ -64,8 +64,16 @@ class ProjectAccessIntegrationTest {
         Map<String, Object> bodies = new LinkedHashMap<>();
         add(prepared, bodies, "detail", get(base), null);
         add(prepared, bodies, "update", put(base), Map.of("name", "taken over"));
-        add(prepared, bodies, "dimensions", put(base + "/layouts/" + design.layoutId() + "/dimensions"),
-                Map.of("actualWidthMm", 1000, "actualHeightMm", 1000));
+        add(prepared, bodies, "customer wall", put(base + "/customer-wall"),
+                Map.of("wallPurpose", "TV_UNIT", "wallType", "STRAIGHT"));
+        add(prepared, bodies, "wall", put(base + "/layouts/" + design.layoutId() + "/wall"),
+                Map.of("wallWidthMm", 1000, "wallHeightMm", 1000));
+        add(prepared, bodies, "zones", put(base + "/layouts/" + design.layoutId() + "/zones"), Map.of("zones", List.of()));
+        long placementId = detail.get("layouts").get(0).get("zones").get(0).get("placements").get(0).get("placementId")
+                .asLong();
+        add(prepared, bodies, "colour", put(base + "/placements/" + placementId + "/colour"), Map.of("skuId", PRIMARY));
+        add(prepared, bodies, "wall item", put(base + "/wall-items/1/included"), Map.of("included", false));
+        add(prepared, bodies, "furniture check", put(base + "/furniture-check"), Map.of("checked", true));
         add(prepared, bodies, "add adaptation", post(base + "/adaptations"),
                 Map.of("category", "OTHER", "description", "intruder"));
         add(prepared, bodies, "remove adaptation", delete(base + "/adaptations/" + adaptationId), null);

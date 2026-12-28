@@ -66,9 +66,14 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 ## Project — `/api/project` (CONSULTANT)
 | Method | Path | Description |
 |---|---|---|
-| GET/POST | `/projects` | List projects, or create one from a published design (`{designId, name, siteName, siteAddress, copyReferenceBom}`) |
-| GET/PUT | `/projects/{id}` | Detail (including `allowedActions`) or rename |
-| PUT | `/projects/{id}/layouts/{layoutId}/dimensions` | Set actual site dimensions |
+| GET/POST | `/projects` | List projects, or create one from a published design (`{designId, name, siteName, siteAddress, wallPurpose, wallType, copyReferenceBom}`) |
+| GET/PUT | `/projects/{id}` | Detail (including `allowedActions` and the open `findings`) or rename |
+| PUT | `/projects/{id}/customer-wall` | State the wall purpose and shape of an older project (`{wallPurpose, wallType}`) |
+| PUT | `/projects/{id}/layouts/{layoutId}/wall` | Enter the customer's wall (`{wallWidthMm, wallHeightMm}`); the layout follows in proportion |
+| PUT | `/projects/{id}/layouts/{layoutId}/zones` | Size all rectangular zones of a layout (`{zones: [{zoneId, widthMm, heightMm}]}`) |
+| PUT | `/projects/{id}/placements/{placementId}/colour` | Choose an offered colour (`{skuId}`; null for the designed colour) |
+| PUT | `/projects/{id}/wall-items/{wallItemId}/included` | Include or leave out an optional item (`{included}`) |
+| PUT | `/projects/{id}/furniture-check` | Confirm that furniture does not block lights or trims (`{checked}`) |
 | POST/DELETE | `/projects/{id}/adaptations[/{adaptationId}]` | Record or remove a site adaptation |
 | POST | `/projects/{id}/actual-bom/copy-reference` | Copy the Reference BOM into the Actual BOM |
 | POST | `/projects/{id}/actual-bom/preview` | Dry-run the BOM rules |

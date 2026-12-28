@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../../shared/api/client';
 import type {
-  ActualBomState, BomCalculationResult, ProjectDetail, ProjectLayout, SkuView, VarianceReport,
+  ActualBomState, BomCalculationResult, ProductSpecification, ProjectDetail, ProjectLayout, SkuView, VarianceReport,
 } from '../../../shared/types/api';
+import { CheckCard, ColourChoice, FurnitureCard, StateWallCard, WallSizeCard, ZoneSizesCard } from './CustomerWall';
 import { BomEditor, type BomRow } from '../../../shared/components/BomEditor';
 import { Wall3D } from '../../../shared/components/Wall3DLazy';
 import { ZoneCanvas } from '../../../shared/components/ZoneCanvas';
@@ -65,6 +66,9 @@ export function ConsultantCanvas() {
         </div>
       </div>
 
+      <StateWallCard base={base} project={p} editable={editable} act={act} />
+      <CheckCard project={p} />
+
       <ol className="stepper">
         {STEPS.map((s, i) => <li key={s} className={i < step ? 'done' : i === step ? 'current' : ''}>{s}</li>)}
       </ol>
@@ -92,20 +96,9 @@ export function ConsultantCanvas() {
           <button key={l.sourceLayoutId} className={`tab ${i === layoutIdx ? 'active' : ''}`} onClick={() => setLayoutIdx(i)}>Layout {l.label}</button>
         ))}</div>
       )}
-      <ProjectLayoutPanel key={layout.sourceLayoutId} base={base} layout={layout} editable={editable} colours={colours} act={act} />
+      <ProjectLayoutPanel key={layout.sourceLayoutId} base={base} layout={layout} editable={editable} colours={colours} products={products} act={act} />
 
-      {layout.wallItems.length > 0 && (
-        <Card title={`Furniture and decor lights on the wall of layout ${layout.label}`}>
-          <table className="table compact">
-            <thead><tr><th>SKU</th><th>From left (mm)</th><th>From floor (mm)</th><th>Mark</th><th>Notes</th></tr></thead>
-            <tbody>{layout.wallItems.map((i) => (
-              <tr key={i.wallItemId}><td>{i.skuId}</td><td>{Number(i.xMm)}</td><td>{Number(i.yMm)}</td>
-                <td>{i.required ? 'Required' : 'Optional'}</td><td>{i.notes}</td></tr>
-            ))}</tbody>
-          </table>
-          <p className="muted">Placed by the Designer. Positions cannot be changed in a project.</p>
-        </Card>
-      )}
+      <FurnitureCard base={base} project={p} layout={layout} products={products} editable={editable} act={act} />
 
       <Card title="Site adaptations">
         <table className="table compact">
@@ -181,11 +174,10 @@ interface PanelProps {
   editable: boolean;
   colours: Map<string, string | null>;
   act: (fn: () => Promise<ProjectDetail | void>, message?: string) => Promise<void>;
+  products: ProductSpecification[];
 }
 
-function ProjectLayoutPanel({ base, layout, editable, colours, act }: PanelProps) {
-  const [dims, setDims] = useState({ actualWidthMm: layout.actualWidthMm ?? layout.designWidthMm,
-    actualHeightMm: layout.actualHeightMm ?? layout.designHeightMm });
+function ProjectLayoutPanel({ base, layout, editable, colours, products, act }: PanelProps) {
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const placements = layout.zones.flatMap((z) => z.placements);
   const [selectedId, setSelectedId] = useState<number | null>(placements[0]?.placementId ?? null);
@@ -193,33 +185,26 @@ function ProjectLayoutPanel({ base, layout, editable, colours, act }: PanelProps
 
   const fill = (zoneId: number) => {
     const pr = layout.zones.find((z) => z.sourceZoneId === zoneId)?.placements.find((x) => x.classification === 'PRIMARY');
-    return pr ? colours.get(pr.skuId) ?? null : null;
+    return pr ? colours.get(pr.chosenSkuId ?? pr.skuId) ?? null : null;
   };
   // Unpositioned placements (null coordinates) are not drawn: no implicit (0, 0) position.
   const markers = placements.flatMap((pl) => pl.xMm == null || pl.yMm == null ? [] : [{ id: pl.placementId,
-    zoneId: pl.sourceZoneId, label: pl.skuId, x: Number(pl.xMm), y: Number(pl.yMm), colour: colours.get(pl.skuId) }]);
+    zoneId: pl.sourceZoneId, label: pl.chosenSkuId ?? pl.skuId, x: Number(pl.xMm), y: Number(pl.yMm), colour: colours.get(pl.chosenSkuId ?? pl.skuId) }]);
   const position = (x: number | null, y: number | null) => (x == null || y == null ? 'Not positioned' : `${Number(x)}, ${Number(y)}`);
 
   return (
     <div className="grid-2 wide-right">
       <div>
-        <Card title={`Layout ${layout.label} — site dimensions`}>
-          <p className="muted">Design: {Number(layout.designWidthMm)} × {Number(layout.designHeightMm)} mm</p>
-          <div className="form-row">
-            <Field label="Actual width (mm)"><input type="number" disabled={!editable} value={dims.actualWidthMm}
-              onChange={(e) => setDims({ ...dims, actualWidthMm: Number(e.target.value) })} /></Field>
-            <Field label="Actual height (mm)"><input type="number" disabled={!editable} value={dims.actualHeightMm}
-              onChange={(e) => setDims({ ...dims, actualHeightMm: Number(e.target.value) })} /></Field>
-            {editable && <button className="btn" onClick={() => act(() => api.put(`${base}/layouts/${layout.sourceLayoutId}/dimensions`, dims), 'Dimensions saved')}>Save</button>}
-          </div>
-        </Card>
+        <WallSizeCard base={base} layout={layout} editable={editable} act={act} />
+        <ZoneSizesCard key={layout.zones.map((z) => `${z.widthMm}x${z.heightMm}`).join()} base={base} layout={layout} editable={editable} act={act} />
         <Card title="Placements (Designer-authored, read-only)">
           <table className="table compact">
-            <thead><tr><th>Zone</th><th>Design SKU</th><th>Actual SKU</th><th>Class</th><th>Position (mm)</th></tr></thead>
+            <thead><tr><th>Zone</th><th>SKU</th><th>Colour in this project</th><th>Class</th><th>Position (mm)</th></tr></thead>
             <tbody>{layout.zones.flatMap((z) => z.placements.map((pl) => (
               <tr key={pl.placementId} className={`clickable ${pl.placementId === selectedId ? 'row-selected' : ''}`} onClick={() => setSelectedId(pl.placementId)}>
                 <td>{z.label}</td><td>{pl.designSkuId}</td>
-                <td><span className="swatch" style={{ background: colours.get(pl.skuId) ?? 'transparent' }} /> {pl.skuId}{pl.skuId !== pl.designSkuId && ' ✱'}</td>
+                <td><span className="swatch" style={{ background: colours.get(pl.chosenSkuId ?? pl.skuId) ?? 'transparent' }} />{' '}
+                  <ColourChoice base={base} placement={pl} products={products} editable={editable} act={act} /></td>
                 <td>{pl.classification}</td>
                 <td>{position(pl.xMm, pl.yMm)}</td>
               </tr>
@@ -234,7 +219,7 @@ function ProjectLayoutPanel({ base, layout, editable, colours, act }: PanelProps
               </tbody>
             </table>
           )}
-          <p className="muted">Placements are authored by the Designer and cannot be changed in a project.</p>
+          <p className="muted">The Designer placed these. You can choose an offered colour, but not another product or position.</p>
         </Card>
       </div>
       <Card title="Wall" actions={
@@ -252,7 +237,7 @@ function ProjectLayoutPanel({ base, layout, editable, colours, act }: PanelProps
             zones: layout.zones.map((z) => ({ id: String(z.sourceZoneId), label: z.label, polygon: z.polygon, colour: fill(z.sourceZoneId) })),
             markers: markers.map((m) => ({ id: String(m.id), label: m.label, xMm: m.x, yMm: m.y, colour: m.colour })) }} />
         )}
-        <p className="muted">Zone geometry is the validated published design snapshot, shown unscaled. Actual site dimensions are recorded separately and do not alter Zone geometry.</p>
+        <p className="muted">The published drawing, at its published size. The sizes for this project are in the wall and zone tables.</p>
       </Card>
     </div>
   );

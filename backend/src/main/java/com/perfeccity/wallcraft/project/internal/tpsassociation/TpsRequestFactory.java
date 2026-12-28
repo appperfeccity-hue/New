@@ -32,7 +32,8 @@ public final class TpsRequestFactory {
     }
 
     public static TpsGenerationRequest build(ProjectConfiguration p, List<ProjectLayout> layouts, List<ProjectZone> zones,
-                                             List<ProjectPlacement> placements, List<ProjectWallItem> wallItems,
+                                             List<ProjectPlacement> placements, Map<Long, String> skus,
+                                             List<ProjectWallItem> wallItems,
                                              List<SiteAdaptation> adaptations,
                                              List<ActualBomLine> lines, Map<String, ProductSpecification> specs) {
         Map<Long, String> layoutLabel = layouts.stream()
@@ -48,9 +49,11 @@ public final class TpsRequestFactory {
                         .toList())).toList();
 
         Stream<TpsGenerationRequest.PlacementSpec> inZones = placements.stream().map(pl -> {
-            ProductSpecification s = specs.get(pl.getSkuId());
+            // The colour chosen for this project, or the designed one.
+            String sku = skus.get(pl.getId());
+            ProductSpecification s = specs.get(sku);
             return new TpsGenerationRequest.PlacementSpec(layoutLabel.get(pl.getSourceLayoutId()),
-                    zoneLabel.get(pl.getSourceZoneId()), pl.getSkuId(), s == null ? null : s.name(),
+                    zoneLabel.get(pl.getSourceZoneId()), sku, s == null ? null : s.name(),
                     pl.getClassification(), s == null ? null : finish(s), pl.getXMm(), pl.getYMm(), pl.getNotes());
         });
         // Furniture and decor lights belong to the wall, not to a Zone (BR-30).
@@ -76,7 +79,7 @@ public final class TpsRequestFactory {
                 .toList();
 
         List<TpsGenerationRequest.ProductSpec> products = Stream.of(
-                        lines.stream().map(ActualBomLine::getSkuId), placements.stream().map(ProjectPlacement::getSkuId),
+                        lines.stream().map(ActualBomLine::getSkuId), skus.values().stream(),
                         wallItems.stream().map(ProjectWallItem::getSkuId)).flatMap(Function.identity())
                 .distinct().sorted().map(specs::get).filter(Objects::nonNull)
                 .map(s -> new TpsGenerationRequest.ProductSpec(s.skuId(), s.name(), dimensions(s), s.material(), finish(s),
