@@ -41,4 +41,5 @@ ORDER BY p.configuration_design_id;
 - The lock is enforced in the design service, which every edit goes through. There is no database trigger, so a direct
   SQL change is not blocked.
 - Content edited before DP-1 while published (open item DP-DATA) is not detected.
-- The specification text that says a Designer unpublishes a design to edit it needs a controlled revision by the owner.
+- Specification v1.25 needs no change for this step: BR-51y already makes published Design Templates immutable. Open
+  question Q-16 can record that "unpublish" means withdraw, and that a withdrawn design stays locked.
