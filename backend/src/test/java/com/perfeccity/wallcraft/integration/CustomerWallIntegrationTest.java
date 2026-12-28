@@ -1,14 +1,14 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -146,8 +146,8 @@ class CustomerWallIntegrationTest {
         JsonNode p = enterWall(1, 1.1);
         finds(p, "TALLER_THAN_PANEL");
         for (JsonNode f : p.get("findings")) {
-            if ("TALLER_THAN_PANEL".equals(f.get("code").asText())) {
-                assertThat(f.get("resolution").asText()).isEqualTo("OPEN_DECISION");
+            if ("TALLER_THAN_PANEL".equals(f.get("code").asString())) {
+                assertThat(f.get("resolution").asString()).isEqualTo("OPEN_DECISION");
             }
         }
         assertThat(fx.call(post(project + "/actual-bom/validate"), "consultant", null).getResponse().getStatus()).isEqualTo(422);
@@ -166,8 +166,8 @@ class CustomerWallIntegrationTest {
 
         JsonNode p = fx.ok(put(url), "consultant", Map.of("skuId", PRIMARY_ALT));
         JsonNode changed = p.get("layouts").get(0).get("zones").get(0).get("placements").get(0);
-        assertThat(changed.get("skuId").asText()).as("the Designer's placement is unchanged").isEqualTo(PRIMARY);
-        assertThat(changed.get("chosenSkuId").asText()).isEqualTo(PRIMARY_ALT);
+        assertThat(changed.get("skuId").asString()).as("the Designer's placement is unchanged").isEqualTo(PRIMARY);
+        assertThat(changed.get("chosenSkuId").asString()).isEqualTo(PRIMARY_ALT);
         finds(p, "BOM_DOES_NOT_MATCH_WALL");
 
         saveBom(PRIMARY_ALT, 24, 2);
@@ -187,7 +187,7 @@ class CustomerWallIntegrationTest {
 
         assertThat(include(items.get(1), false).getResponse().getStatus()).isEqualTo(200);
         approve();
-        String document = fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asText();
+        String document = fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asString();
         assertThat(tpsText(document).split("On wall", -1)).as("one shelf is left").hasSize(2);
     }
 
@@ -324,7 +324,7 @@ class CustomerWallIntegrationTest {
 
     private String approveAndRead() throws Exception {
         approve();
-        return tpsText(fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asText());
+        return tpsText(fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asString());
     }
 
     private String tpsText(String document) throws Exception {
@@ -339,7 +339,7 @@ class CustomerWallIntegrationTest {
     }
 
     private static List<String> codes(JsonNode project) {
-        return project.get("findings").findValuesAsText("code");
+        return project.get("findings").findValuesAsString("code");
     }
 
     private static void finds(JsonNode project, String code) {
@@ -349,7 +349,7 @@ class CustomerWallIntegrationTest {
     private void rejected(MvcResult r, String code, String text) throws Exception {
         String content = r.getResponse().getContentAsString();
         assertThat(r.getResponse().getStatus()).as(content).isEqualTo(422);
-        assertThat(json.readTree(content).get("code").asText()).isEqualTo(code);
+        assertThat(json.readTree(content).get("code").asString()).isEqualTo(code);
         assertThat(content).contains(text);
     }
 }

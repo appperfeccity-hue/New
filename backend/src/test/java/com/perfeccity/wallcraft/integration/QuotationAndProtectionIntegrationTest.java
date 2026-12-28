@@ -1,13 +1,13 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -85,10 +85,10 @@ class QuotationAndProtectionIntegrationTest {
                 fx.ok(post(project + "/actual-bom/validate"), USER, null);
             }
         }
-        String reference = fx.ok(post(project + "/actual-bom/approve"), USER, null).get("approvalReference").asText();
+        String reference = fx.ok(post(project + "/actual-bom/approve"), USER, null).get("approvalReference").asString();
         double expected = 0;
         for (JsonNode l : detail().get("actualBom")) {
-            expected += PRIMARY.equals(l.get("skuId").asText()) ? l.get("quantity").asDouble() : 0;
+            expected += PRIMARY.equals(l.get("skuId").asString()) ? l.get("quantity").asDouble() : 0;
         }
         String list = pdf(project + "/quotation-list");
         assertThat(list).contains(reference, id, "NO PRICES", "Quantity", "Unit")
@@ -109,14 +109,14 @@ class QuotationAndProtectionIntegrationTest {
             body.remove(missing);
             refused(protect(body), 422, "CONFIRMATION_REQUIRED", "not protected");
         }
-        assertThat(detail().get("actualBomState").asText()).isEqualTo("APPROVED");
+        assertThat(detail().get("actualBomState").asString()).isEqualTo("APPROVED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM project.protected_product WHERE configuration_design_id = ?",
                 Integer.class, id)).as("a refused protection fixes nothing").isZero();
 
         JsonNode done = fx.ok(post(project + "/actual-bom/protect"), USER, confirmation(reference));
         assertThat(done.get("acceptanceAndPaymentConfirmed").asBoolean()).isTrue();
-        assertThat(done.get("protectedBy").asText()).isEqualTo(USER);
-        assertThat(done.get("approvalReference").asText()).as("kept, so the list can still be printed").isEqualTo(reference);
+        assertThat(done.get("protectedBy").asString()).isEqualTo(USER);
+        assertThat(done.get("approvalReference").asString()).as("kept, so the list can still be printed").isEqualTo(reference);
         assertThat(pdf(project + "/quotation-list")).contains(reference);
     }
 
@@ -128,7 +128,7 @@ class QuotationAndProtectionIntegrationTest {
         JsonNode before = fx.protect(project, USER);
         String first = tps();
         JsonNode wall = before.get("layouts").get(0);
-        assertThat(first).contains(before.get("approvalReference").asText(), "As fixed when the BOM was protected",
+        assertThat(first).contains(before.get("approvalReference").asString(), "As fixed when the BOM was protected",
                 "Customer's wall (mm)", wall.get("wallWidthMm").asInt() + " × " + wall.get("wallHeightMm").asInt(),
                 "Size in this project (mm)", "from the wall's left edge");
 
@@ -157,7 +157,7 @@ class QuotationAndProtectionIntegrationTest {
 
     private String approve() throws Exception {
         fx.ok(post(project + "/actual-bom/validate"), USER, null);
-        return fx.ok(post(project + "/actual-bom/approve"), USER, null).get("approvalReference").asText();
+        return fx.ok(post(project + "/actual-bom/approve"), USER, null).get("approvalReference").asString();
     }
 
     private MvcResult protect(Object body) throws Exception {
@@ -165,7 +165,7 @@ class QuotationAndProtectionIntegrationTest {
     }
 
     private String tps() throws Exception {
-        String document = fx.ok(post(project + "/tps"), USER, null).get("documentId").asText();
+        String document = fx.ok(post(project + "/tps"), USER, null).get("documentId").asString();
         return pdf(project + "/tps/" + document + "/content");
     }
 
@@ -188,7 +188,7 @@ class QuotationAndProtectionIntegrationTest {
     private void refused(MvcResult r, int status, String code, String text) throws Exception {
         String content = r.getResponse().getContentAsString();
         assertThat(r.getResponse().getStatus()).as(content).isEqualTo(status);
-        assertThat(json.readTree(content).get("code").asText()).isEqualTo(code);
+        assertThat(json.readTree(content).get("code").asString()).isEqualTo(code);
         assertThat(content).contains(text);
     }
 }

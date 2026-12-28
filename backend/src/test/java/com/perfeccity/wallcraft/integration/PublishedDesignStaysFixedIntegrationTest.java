@@ -1,11 +1,11 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -98,8 +98,8 @@ class PublishedDesignStaysFixedIntegrationTest {
         withdraw();
         JsonNode again = fx.ok(post(base + "/publish"), "designer", null);
 
-        assertThat(again.get("status").asText()).isEqualTo("PUBLISHED");
-        assertThat(again.get("publicationReference").asText()).isEqualTo(source.designId() + "-P1");
+        assertThat(again.get("status").asString()).isEqualTo("PUBLISHED");
+        assertThat(again.get("publicationReference").asString()).isEqualTo(source.designId() + "-P1");
         assertThat(again.get("publicationCount").asInt()).isEqualTo(1);
         assertThat(again.get("publishedAt")).isEqualTo(first.get("publishedAt"));
         assertThat(content(again)).isEqualTo(content(first));
@@ -128,7 +128,7 @@ class PublishedDesignStaysFixedIntegrationTest {
         MvcResult r = fx.call(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
                 source.designId(), false));
         assertThat(r.getResponse().getStatus()).isEqualTo(422);
-        assertThat(body(r).get("code").asText()).isEqualTo("DESIGN_NOT_PUBLISHED");
+        assertThat(body(r).get("code").asString()).isEqualTo("DESIGN_NOT_PUBLISHED");
     }
 
     // ------------------------------------------------------------------ copy as new design
@@ -137,11 +137,11 @@ class PublishedDesignStaysFixedIntegrationTest {
     void theCopyIsACompleteDraftWithItsOwnCodeAndTheOriginalIsUnchanged() throws Exception {
         String original = design(base).toString();
         JsonNode copy = fx.ok(post(base + "/copy"), "designer", null);
-        String copyBase = "/api/design/designs/" + copy.get("designId").asText();
+        String copyBase = "/api/design/designs/" + copy.get("designId").asString();
 
-        assertThat(copy.get("designId").asText()).isNotEqualTo(source.designId());
-        assertThat(copy.get("name").asText()).isEqualTo("Fixture wall (copy)");
-        assertThat(copy.get("status").asText()).isEqualTo("DRAFT");
+        assertThat(copy.get("designId").asString()).isNotEqualTo(source.designId());
+        assertThat(copy.get("name").asString()).isEqualTo("Fixture wall (copy)");
+        assertThat(copy.get("status").asString()).isEqualTo("DRAFT");
         assertThat(copy.get("publicationReference").isNull()).isTrue();
         assertThat(copy.get("publicationBlockers")).isEmpty();
         assertThat(content(copy)).isEqualTo(content(design(base)));
@@ -158,23 +158,23 @@ class PublishedDesignStaysFixedIntegrationTest {
         assertThat(design(base).toString()).isEqualTo(original);
 
         JsonNode published = fx.ok(post(copyBase + "/publish"), "designer", null);
-        assertThat(published.get("publicationReference").asText())
-                .isEqualTo(copy.get("designId").asText() + "-P1");
+        assertThat(published.get("publicationReference").asString())
+                .isEqualTo(copy.get("designId").asString() + "-P1");
     }
 
     @Test
     void aWithdrawnDesignCanBeCopiedAndAnIncompleteCopyIsNotPublished() throws Exception {
         withdraw();
         JsonNode copy = fx.ok(post(base + "/copy"), "designer", Map.of("name", "Second version"));
-        assertThat(copy.get("name").asText()).isEqualTo("Second version");
-        String copyBase = "/api/design/designs/" + copy.get("designId").asText();
+        assertThat(copy.get("name").asString()).isEqualTo("Second version");
+        String copyBase = "/api/design/designs/" + copy.get("designId").asString();
         long placementId = copy.get("layouts").get(0).get("zones").get(0).get("placements").get(0)
                 .get("placementId").asLong();
         fx.ok(delete(copyBase + "/placements/" + placementId), "designer", null);
 
         MvcResult r = fx.call(post(copyBase + "/publish"), "designer", null);
         assertThat(r.getResponse().getStatus()).isEqualTo(422);
-        assertThat(body(r).get("code").asText()).isEqualTo("PUBLICATION_BLOCKED");
+        assertThat(body(r).get("code").asString()).isEqualTo("PUBLICATION_BLOCKED");
     }
 
     @Test
@@ -199,7 +199,7 @@ class PublishedDesignStaysFixedIntegrationTest {
         assertConflict(fx.call(get(project + "/actual-bom/variance"), "consultant", null), "SOURCE_UNAVAILABLE");
         MvcResult r = fx.call(post(base + "/publish"), "designer", null);
         assertThat(r.getResponse().getStatus()).isEqualTo(422);
-        assertThat(body(r).get("code").asText()).isEqualTo("PUBLICATION_BLOCKED");
+        assertThat(body(r).get("code").asString()).isEqualTo("PUBLICATION_BLOCKED");
         assertThat(fx.ok(post(base + "/copy"), "designer", null).get("publicationBlockers")).isEmpty();
     }
 
@@ -207,7 +207,7 @@ class PublishedDesignStaysFixedIntegrationTest {
 
     private void withdraw() throws Exception {
         JsonNode d = fx.ok(post(base + "/unpublish"), "designer", null);
-        assertThat(d.get("status").asText()).isEqualTo("UNPUBLISHED");
+        assertThat(d.get("status").asString()).isEqualTo("UNPUBLISHED");
     }
 
     private JsonNode design(String path) throws Exception {
@@ -224,26 +224,26 @@ class PublishedDesignStaysFixedIntegrationTest {
 
     private void assertConflict(MvcResult r, String code) throws Exception {
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(409);
-        assertThat(body(r).get("code").asText()).isEqualTo(code);
+        assertThat(body(r).get("code").asString()).isEqualTo(code);
     }
 
     /** Layouts, zones, placements and Reference BOM with row ids replaced by their order, so copies can be compared. */
     private static String content(JsonNode design) {
         Map<String, String> ids = new LinkedHashMap<>();
         for (JsonNode l : design.get("layouts")) {
-            ids.put("L" + l.get("layoutId").asText(), "layout-" + l.get("label").asText());
+            ids.put("L" + l.get("layoutId").asString(), "layout-" + l.get("label").asString());
             for (JsonNode z : l.get("zones")) {
-                ids.put("Z" + z.get("zoneId").asText(), l.get("label").asText() + "-" + z.get("label").asText());
+                ids.put("Z" + z.get("zoneId").asString(), l.get("label").asString() + "-" + z.get("label").asString());
             }
         }
-        StringBuilder out = new StringBuilder(design.get("wallType").asText()).append(design.get("wallPurpose"))
+        StringBuilder out = new StringBuilder(design.get("wallType").asString()).append(design.get("wallPurpose"))
                 .append(design.get("room")).append(design.get("lightingType")).append('\n');
         for (JsonNode l : design.get("layouts")) {
-            out.append(ids.get("L" + l.get("layoutId").asText())).append(' ').append(l.get("widthMm")).append('x')
+            out.append(ids.get("L" + l.get("layoutId").asString())).append(' ').append(l.get("widthMm")).append('x')
                     .append(l.get("heightMm")).append(' ').append(l.get("geometryStatus")).append(' ')
                     .append(l.get("dxfFileName")).append(' ').append(l.get("geometryStats")).append(l.get("wall")).append('\n');
             for (JsonNode z : l.get("zones")) {
-                out.append(ids.get("Z" + z.get("zoneId").asText())).append(' ').append(z.get("areaMm2")).append(' ')
+                out.append(ids.get("Z" + z.get("zoneId").asString())).append(' ').append(z.get("areaMm2")).append(' ')
                         .append(z.get("polygon")).append(z.get("limits")).append('\n');
                 for (JsonNode p : z.get("placements")) {
                     out.append(p.get("skuId")).append(p.get("classification")).append(p.get("xMm")).append(',')
@@ -252,8 +252,8 @@ class PublishedDesignStaysFixedIntegrationTest {
             }
         }
         for (JsonNode b : design.get("referenceBom")) {
-            out.append(b.get("lineNo")).append(' ').append(ids.get("L" + b.get("layoutId").asText())).append(' ')
-                    .append(ids.get("Z" + b.get("zoneId").asText())).append(' ').append(b.get("skuId"))
+            out.append(b.get("lineNo")).append(' ').append(ids.get("L" + b.get("layoutId").asString())).append(' ')
+                    .append(ids.get("Z" + b.get("zoneId").asString())).append(' ').append(b.get("skuId"))
                     .append(b.get("classification")).append(b.get("quantity")).append(b.get("unit"))
                     .append(b.get("primaryAnchorLineNo")).append(b.get("notes")).append('\n');
         }

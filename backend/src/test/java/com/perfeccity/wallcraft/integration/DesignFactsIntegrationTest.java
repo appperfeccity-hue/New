@@ -1,11 +1,11 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -64,10 +64,10 @@ class DesignFactsIntegrationTest {
 
         JsonNode d = fx.ok(get("/api/design/library/published/" + draft.designId()), "consultant", null).get("design");
         JsonNode ref = d.get("reference");
-        assertThat(ref.get("wallPurpose").asText()).isEqualTo("TV_UNIT");
-        assertThat(ref.get("wallType").asText()).isEqualTo("STRAIGHT");
-        assertThat(ref.get("room").asText()).isEqualTo("LIVING_ROOM");
-        assertThat(ref.get("lightingType").asText()).isEqualTo("PROFILE");
+        assertThat(ref.get("wallPurpose").asString()).isEqualTo("TV_UNIT");
+        assertThat(ref.get("wallType").asString()).isEqualTo("STRAIGHT");
+        assertThat(ref.get("room").asString()).isEqualTo("LIVING_ROOM");
+        assertThat(ref.get("lightingType").asString()).isEqualTo("PROFILE");
         assertThat(ref.get("selectable").asBoolean()).isTrue();
         JsonNode layout = d.get("layouts").get(0);
         assertThat(layout.get("wall").get("widthMm").asInt()).isEqualTo(layout.get("widthMm").asInt() + 200);
@@ -106,7 +106,7 @@ class DesignFactsIntegrationTest {
             assertThat(fx.call(put(base + "/facts"), "designer", facts).getResponse().getStatus()).as(facts.toString())
                     .isEqualTo(400);
         }
-        assertThat(design().get("lightingType").asText()).isEqualTo("PROFILE");
+        assertThat(design().get("lightingType").asString()).isEqualTo("PROFILE");
         fx.ok(put(base + "/facts"), "designer",
                 Map.of("wallPurpose", "TV_UNIT", "room", "BEDROOM", "lightingType", "COVE"));
         // The Reference BOM holds a Profile Light, recorded as such by Admin.
@@ -167,7 +167,7 @@ class DesignFactsIntegrationTest {
                 Map.of("skuId", OPTION, "classification", "OPTION"));
         long light = 0;
         for (JsonNode p : d.get("layouts").get(0).get("zones").get(0).get("placements")) {
-            light = "OPTION".equals(p.get("classification").asText()) ? p.get("placementId").asLong() : light;
+            light = "OPTION".equals(p.get("classification").asString()) ? p.get("placementId").asLong() : light;
         }
         rejected(offer(light, WHITE), "COLOURS_INVALID", "wall panels only");
         assertThat(offer(panel, PRIMARY_ALT).getResponse().getStatus()).isEqualTo(200);
@@ -192,7 +192,7 @@ class DesignFactsIntegrationTest {
         fx.ok(get(project + "/actual-bom/variance"), "consultant", null);
 
         JsonNode copy = fx.ok(post(base + "/copy"), "designer", null);
-        String copyId = copy.get("designId").asText();
+        String copyId = copy.get("designId").asString();
         fx.stateFacts(copyId);
         fx.ok(post("/api/design/designs/" + copyId + "/publish"), "designer", null);
         fx.ok(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(copyId, true));
@@ -250,7 +250,7 @@ class DesignFactsIntegrationTest {
     private void rejected(MvcResult r, String code, String text) throws Exception {
         String content = r.getResponse().getContentAsString();
         assertThat(r.getResponse().getStatus()).as(content).isEqualTo(422);
-        assertThat(json.readTree(content).get("code").asText()).isEqualTo(code);
+        assertThat(json.readTree(content).get("code").asString()).isEqualTo(code);
         assertThat(content).contains(text);
     }
 }

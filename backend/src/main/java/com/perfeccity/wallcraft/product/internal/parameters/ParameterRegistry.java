@@ -1,12 +1,10 @@
 package com.perfeccity.wallcraft.product.internal.parameters;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.perfeccity.wallcraft.product.api.ProductQueryApi.ParameterDefinition;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -35,57 +33,53 @@ public final class ParameterRegistry {
     }
 
     public static ParameterRegistry load(InputStream json, ObjectMapper mapper) {
-        try {
-            JsonNode root = mapper.readTree(json);
-            String version = root.path("version").asText("unknown");
-            Map<String, ParameterDefinition> defs = new LinkedHashMap<>();
-            List<String> errors = new ArrayList<>();
-            JsonNode params = root.path("parameters");
-            if (!params.isArray()) {
-                throw new InvalidParameterDefinitionException(List.of("'parameters' array is missing"));
-            }
-            for (JsonNode p : params) {
-                String code = text(p, "code");
-                String where = code == null ? "parameter #" + (defs.size() + errors.size() + 1) : code;
-                if (code == null) {
-                    errors.add(where + ": missing 'code'");
-                    continue;
-                }
-                String type = text(p, "parameterType");
-                if (type == null || !PARAMETER_TYPES.contains(type)) {
-                    errors.add(where + ": 'parameterType' must be one of " + PARAMETER_TYPES);
-                }
-                if (!p.hasNonNull("required") || !p.get("required").isBoolean()) {
-                    errors.add(where + ": 'required' (boolean) is mandatory");
-                }
-                if (!p.hasNonNull("nullable") || !p.get("nullable").isBoolean()) {
-                    errors.add(where + ": 'nullable' (boolean) is mandatory and independent of 'required'");
-                }
-                String owner = text(p, "persistenceOwner");
-                if (owner == null || !OWNERS.contains(owner)) {
-                    errors.add(where + ": 'persistenceOwner' is mandatory and must be one of " + OWNERS);
-                }
-                if (defs.containsKey(code)) {
-                    errors.add(where + ": duplicate parameter code");
-                }
-                if (errors.isEmpty()) {
-                    defs.put(code, new ParameterDefinition(code, text(p, "label"), type, text(p, "dataType"),
-                            text(p, "unit"), p.get("required").asBoolean(), p.get("nullable").asBoolean(), owner,
-                            text(p, "scope")));
-                }
-            }
-            if (!errors.isEmpty()) {
-                throw new InvalidParameterDefinitionException(errors);
-            }
-            return new ParameterRegistry(version, defs);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        JsonNode root = mapper.readTree(json);
+        String version = root.path("version").asString("unknown");
+        Map<String, ParameterDefinition> defs = new LinkedHashMap<>();
+        List<String> errors = new ArrayList<>();
+        JsonNode params = root.path("parameters");
+        if (!params.isArray()) {
+            throw new InvalidParameterDefinitionException(List.of("'parameters' array is missing"));
         }
+        for (JsonNode p : params) {
+            String code = text(p, "code");
+            String where = code == null ? "parameter #" + (defs.size() + errors.size() + 1) : code;
+            if (code == null) {
+                errors.add(where + ": missing 'code'");
+                continue;
+            }
+            String type = text(p, "parameterType");
+            if (type == null || !PARAMETER_TYPES.contains(type)) {
+                errors.add(where + ": 'parameterType' must be one of " + PARAMETER_TYPES);
+            }
+            if (!p.hasNonNull("required") || !p.get("required").isBoolean()) {
+                errors.add(where + ": 'required' (boolean) is mandatory");
+            }
+            if (!p.hasNonNull("nullable") || !p.get("nullable").isBoolean()) {
+                errors.add(where + ": 'nullable' (boolean) is mandatory and independent of 'required'");
+            }
+            String owner = text(p, "persistenceOwner");
+            if (owner == null || !OWNERS.contains(owner)) {
+                errors.add(where + ": 'persistenceOwner' is mandatory and must be one of " + OWNERS);
+            }
+            if (defs.containsKey(code)) {
+                errors.add(where + ": duplicate parameter code");
+            }
+            if (errors.isEmpty()) {
+                defs.put(code, new ParameterDefinition(code, text(p, "label"), type, text(p, "dataType"),
+                        text(p, "unit"), p.get("required").asBoolean(), p.get("nullable").asBoolean(), owner,
+                        text(p, "scope")));
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidParameterDefinitionException(errors);
+        }
+        return new ParameterRegistry(version, defs);
     }
 
     private static String text(JsonNode node, String field) {
         JsonNode v = node.get(field);
-        return v == null || v.isNull() ? null : v.asText();
+        return v == null || v.isNull() ? null : v.asString();
     }
 
     public String version() {

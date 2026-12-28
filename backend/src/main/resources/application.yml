@@ -1,6 +1,9 @@
 spring:
   application:
     name: wallcraft
+  # Requests and responses keep the JSON rules they had before Jackson 3 (Spring Boot 4).
+  jackson:
+    use-jackson2-defaults: true
   datasource:
     url: ${WALLCRAFT_DB_URL:jdbc:postgresql://localhost:5432/wallcraft}
     username: ${WALLCRAFT_DB_USER:wallcraft}

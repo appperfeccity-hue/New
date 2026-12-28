@@ -1,11 +1,11 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -122,7 +122,7 @@ class ProjectConcurrencyIntegrationTest {
 
         JsonNode atProtection = json.readTree(lifecycle.get(2).getResponse().getContentAsString());
         JsonNode now = fx.ok(get("/api/project/projects/" + id), "consultant", null);
-        assertThat(now.get("actualBomState").asText()).isEqualTo("PROTECTED");
+        assertThat(now.get("actualBomState").asString()).isEqualTo("PROTECTED");
         // The protected project is exactly what protection saw: nothing was written afterwards.
         assertThat(protectedContent(now)).isEqualTo(protectedContent(atProtection));
 

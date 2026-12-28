@@ -1,6 +1,6 @@
 package com.perfeccity.wallcraft.product.internal.parameters;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.perfeccity.wallcraft.product.internal.specifications.TechnicalSpecificationPolicy;
 import org.junit.jupiter.api.Test;
 

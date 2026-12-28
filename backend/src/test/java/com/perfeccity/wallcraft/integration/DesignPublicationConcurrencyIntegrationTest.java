@@ -1,11 +1,11 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -93,11 +93,11 @@ class DesignPublicationConcurrencyIntegrationTest {
         // A consumer of the publication gets exactly the published content, and it stays that way.
         JsonNode project = fx.ok(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
                 draft.designId(), true));
-        assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(draft.designId() + "-P1");
+        assertThat(project.get("sourcePublicationReference").asString()).isEqualTo(draft.designId() + "-P1");
         assertThat(projectBom(project)).containsExactly("1:999.0", "3:99.0");
         assertStatus(saveEditedBom(), 409, "late save");
         assertThat(content(design())).isEqualTo(content(now));
-        JsonNode reread = fx.ok(get("/api/project/projects/" + project.get("configurationDesignId").asText()),
+        JsonNode reread = fx.ok(get("/api/project/projects/" + project.get("configurationDesignId").asString()),
                 "consultant", null);
         assertThat(reread.get("sourceStillPublished").asBoolean()).isTrue();
     }
@@ -130,11 +130,11 @@ class DesignPublicationConcurrencyIntegrationTest {
 
         JsonNode project = fx.ok(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
                 draft.designId(), true));
-        assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(draft.designId() + "-P1");
+        assertThat(project.get("sourcePublicationReference").asString()).isEqualTo(draft.designId() + "-P1");
         // Publishing again is refused; the reference P1 is never issued a second time.
         assertConflict(publish(), "ALREADY_PUBLISHED");
         assertPublishedOnce(design());
-        JsonNode reread = fx.ok(get("/api/project/projects/" + project.get("configurationDesignId").asText()),
+        JsonNode reread = fx.ok(get("/api/project/projects/" + project.get("configurationDesignId").asString()),
                 "consultant", null);
         assertThat(reread.get("sourceStillPublished").asBoolean()).isTrue();
     }
@@ -161,9 +161,9 @@ class DesignPublicationConcurrencyIntegrationTest {
         assertStatus(r.first(), 200, "delete placement");
         // The third Zone now has no Primary, so publication validation of the current state must refuse it.
         assertStatus(r.second(), 422, "publish");
-        assertThat(body(r.second()).get("code").asText()).isEqualTo("PUBLICATION_BLOCKED");
+        assertThat(body(r.second()).get("code").asString()).isEqualTo("PUBLICATION_BLOCKED");
         JsonNode now = design();
-        assertThat(now.get("status").asText()).isEqualTo("DRAFT");
+        assertThat(now.get("status").asString()).isEqualTo("DRAFT");
         assertThat(now.get("publicationCount").asInt()).isZero();
         assertThat(now.get("publicationReference").isNull()).isTrue();
         assertThat(placements(now, 2)).isEmpty();
@@ -204,7 +204,7 @@ class DesignPublicationConcurrencyIntegrationTest {
         assertConflict(r.second(), "DESIGN_PUBLISHED");
         JsonNode now = design();
         assertPublishedOnce(now);
-        assertThat(now.get("name").asText()).isEqualTo("Fixture wall");
+        assertThat(now.get("name").asString()).isEqualTo("Fixture wall");
     }
 
     @Test
@@ -218,7 +218,7 @@ class DesignPublicationConcurrencyIntegrationTest {
         // Offering a withdrawn design again is the same, unchanged publication: P1, issued once.
         fx.ok(post(base + "/unpublish"), "designer", null);
         JsonNode republished = body(publish());
-        assertThat(republished.get("publicationReference").asText()).isEqualTo(draft.designId() + "-P1");
+        assertThat(republished.get("publicationReference").asString()).isEqualTo(draft.designId() + "-P1");
         assertThat(republished.get("publicationCount").asInt()).isEqualTo(1);
     }
 
@@ -302,8 +302,8 @@ class DesignPublicationConcurrencyIntegrationTest {
     }
 
     private void assertPublishedOnce(JsonNode detail) {
-        assertThat(detail.get("status").asText()).isEqualTo("PUBLISHED");
-        assertThat(detail.get("publicationReference").asText()).isEqualTo(draft.designId() + "-P1");
+        assertThat(detail.get("status").asString()).isEqualTo("PUBLISHED");
+        assertThat(detail.get("publicationReference").asString()).isEqualTo(draft.designId() + "-P1");
         assertThat(detail.get("publicationCount").asInt()).isEqualTo(1);
     }
 
@@ -314,12 +314,12 @@ class DesignPublicationConcurrencyIntegrationTest {
 
     private void assertConflict(MvcResult r, String code) throws Exception {
         assertStatus(r, 409, code);
-        assertThat(body(r).get("code").asText()).isEqualTo(code);
+        assertThat(body(r).get("code").asString()).isEqualTo(code);
     }
 
     private static List<String> bom(JsonNode detail) {
         List<String> out = new ArrayList<>();
-        detail.get("referenceBom").forEach(l -> out.add(l.get("lineNo").asInt() + ":" + l.get("skuId").asText() + ":"
+        detail.get("referenceBom").forEach(l -> out.add(l.get("lineNo").asInt() + ":" + l.get("skuId").asString() + ":"
                 + l.get("quantity").decimalValue().setScale(1)));
         return out;
     }
@@ -334,7 +334,7 @@ class DesignPublicationConcurrencyIntegrationTest {
     private static List<String> placements(JsonNode detail, int zoneIndex) {
         List<String> out = new ArrayList<>();
         detail.get("layouts").get(0).get("zones").get(zoneIndex).get("placements")
-                .forEach(p -> out.add(p.get("skuId").asText() + ":" + p.get("classification").asText()));
+                .forEach(p -> out.add(p.get("skuId").asString() + ":" + p.get("classification").asString()));
         return out;
     }
 

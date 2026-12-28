@@ -1,11 +1,11 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -82,8 +82,8 @@ class BulkDeletePersistenceIntegrationTest {
 
         List<String> dividers = new ArrayList<>();
         fx.ok(get(base + "/dxf"), "designer", null).get("entities").forEach(e -> {
-            if ("DIVIDERS".equals(e.get("layer").asText())) {
-                dividers.add(e.get("id").asText());
+            if ("DIVIDERS".equals(e.get("layer").asString())) {
+                dividers.add(e.get("id").asString());
             }
         });
         List<String> oneDivider = dividers.subList(0, 1);
@@ -99,7 +99,7 @@ class BulkDeletePersistenceIntegrationTest {
         JsonNode input = json.readTree((String) row.get("input"));
         JsonNode stats = json.readTree((String) row.get("stats"));
         assertThat(input.get("entityIds")).hasSize(1);
-        assertThat(input.get("entityIds").get(0).asText()).isEqualTo(oneDivider.get(0));
+        assertThat(input.get("entityIds").get(0).asString()).isEqualTo(oneDivider.get(0));
         assertThat(stats.get("zones").asInt()).isEqualTo(2);
         assertThat(designUpdatedAt(d.designId())).isAfter(before);
     }

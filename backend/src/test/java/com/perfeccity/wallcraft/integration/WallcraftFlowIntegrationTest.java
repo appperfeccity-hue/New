@@ -1,13 +1,13 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
@@ -145,7 +145,7 @@ class WallcraftFlowIntegrationTest {
     @Order(2)
     void productTruthRules() throws Exception {
         JsonNode sku = ok(get("/api/product/skus/" + PRIMARY), "admin", null);
-        assertThat(sku.get("specification").get("skuId").asText()).isEqualTo(PRIMARY);
+        assertThat(sku.get("specification").get("skuId").asString()).isEqualTo(PRIMARY);
 
         // Duplicate identity is rejected (skuId never reused).
         Map<String, Object> dup = skuRequest("WAL");
@@ -165,7 +165,7 @@ class WallcraftFlowIntegrationTest {
         // C-05 (BR-94): ST-PVC-BASE-10 and ST-PVC-BACK-05 are OPTION products.
         for (String sku : List.of(OPTION_BASE_SHEET, OPTION_BACK_SHEET)) {
             JsonNode spec = ok(get("/api/product/skus/" + sku), "designer", null).get("specification");
-            assertThat(spec.get("skuId").asText()).isEqualTo(sku);
+            assertThat(spec.get("skuId").asString()).isEqualTo(sku);
             assertThat(spec.get("permittedClassifications").toString()).isEqualTo("[\"OPTION\"]");
         }
     }
@@ -175,12 +175,12 @@ class WallcraftFlowIntegrationTest {
     void activationAndRetirementKeepIdentity() throws Exception {
         Map<String, Object> request = new java.util.HashMap<>(skuRequest("GRY"));
         request.put("name", "Activation test");
-        String skuId = ok(post("/api/product/skus"), "admin", request).get("specification").get("skuId").asText();
+        String skuId = ok(post("/api/product/skus"), "admin", request).get("specification").get("skuId").asString();
         assertThat(skuId).isEqualTo("WPC-FLUTED-P160-GRY");
 
         // AC-19: activation changes status only; skuId is unchanged and no version exists.
         JsonNode inactive = ok(put("/api/product/skus/" + skuId + "/status"), "admin", Map.of("status", "INACTIVE"));
-        assertThat(inactive.get("specification").get("skuId").asText()).isEqualTo(skuId);
+        assertThat(inactive.get("specification").get("skuId").asString()).isEqualTo(skuId);
         assertThat(inactive.toString()).doesNotContain("\"version\"");
         ok(put("/api/product/skus/" + skuId + "/status"), "admin", Map.of("status", "ACTIVE"));
 
@@ -219,7 +219,7 @@ class WallcraftFlowIntegrationTest {
         // --- Design Truth
         JsonNode design = ok(post("/api/design/designs"), "designer",
                 Map.of("name", "Living room feature wall", "wallType", "STRAIGHT"));
-        String designId = design.get("designId").asText();
+        String designId = design.get("designId").asString();
         long layoutId = design.get("layouts").get(0).get("layoutId").asLong();
 
         byte[] dxf = new ClassPathResource("straight-wall-3-zones.dxf").getContentAsByteArray();
@@ -229,8 +229,8 @@ class WallcraftFlowIntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         List<String> dividers = new ArrayList<>();
         dxfView.get("entities").forEach(e -> {
-            if ("DIVIDERS".equals(e.get("layer").asText())) {
-                dividers.add(e.get("id").asText());
+            if ("DIVIDERS".equals(e.get("layer").asString())) {
+                dividers.add(e.get("id").asString());
             }
         });
         assertThat(dividers).hasSize(2);
@@ -283,8 +283,8 @@ class WallcraftFlowIntegrationTest {
         // OD-Q33 level B: Zones Z2 (OPTION only) and Z3 (empty) have no Primary SKU, so publication is blocked.
         String blocked = call(post("/api/design/designs/" + designId + "/publish"), "designer", null)
                 .andExpect(status().isUnprocessableEntity()).andReturn().getResponse().getContentAsString();
-        assertThat(blocked).contains("OD-Q33").contains("/" + zones.get(1).get("label").asText())
-                .contains("/" + zones.get(2).get("label").asText());
+        assertThat(blocked).contains("OD-Q33").contains("/" + zones.get(1).get("label").asString())
+                .contains("/" + zones.get(2).get("label").asString());
 
         // OD-Q33: reuse of a Primary SKU across Zones is permitted (Z2 reuses Z1's Primary).
         ok(post("/api/design/designs/" + designId + "/zones/" + z2 + "/placements"), "designer",
@@ -294,8 +294,8 @@ class WallcraftFlowIntegrationTest {
 
         new FlowFixtures(mvc, json).stateFacts(designId);
         design = ok(post("/api/design/designs/" + designId + "/publish"), "designer", null);
-        assertThat(design.get("status").asText()).isEqualTo("PUBLISHED");
-        String publication = design.get("publicationReference").asText();
+        assertThat(design.get("status").asString()).isEqualTo("PUBLISHED");
+        String publication = design.get("publicationReference").asString();
         assertThat(publication).isEqualTo(designId + "-P1");
         // Published designs are not editable.
         call(put("/api/design/designs/" + designId), "designer", Map.of("name", "x"))
@@ -308,10 +308,10 @@ class WallcraftFlowIntegrationTest {
         JsonNode project = ok(post("/api/project/projects"), "consultant", Map.of("designId", designId,
                 "name", "Sharma residence", "siteName", "Flat 4B", "siteAddress", "Pune", "copyReferenceBom", true,
                 "wallPurpose", "TV_UNIT", "wallType", "STRAIGHT"));
-        String projectId = project.get("configurationDesignId").asText();
+        String projectId = project.get("configurationDesignId").asString();
         assertThat(projectId).startsWith("PRJ-");
-        assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(publication);
-        assertThat(project.get("actualBomState").asText()).isEqualTo("PREPARED");
+        assertThat(project.get("sourcePublicationReference").asString()).isEqualTo(publication);
+        assertThat(project.get("actualBomState").asString()).isEqualTo("PREPARED");
         assertThat(project.get("actualBom")).hasSize(4);
 
         // D-01 / D-02: malformed Actual BOM requests are rejected with the project module's 422 problem, not a 500,
@@ -330,7 +330,7 @@ class WallcraftFlowIntegrationTest {
             }
         }
         JsonNode unchanged = ok(get("/api/project/projects/" + projectId), "consultant", null);
-        assertThat(unchanged.get("actualBomState").asText()).isEqualTo("PREPARED");
+        assertThat(unchanged.get("actualBomState").asString()).isEqualTo("PREPARED");
         assertThat(unchanged.get("actualBom").toString()).isEqualTo(project.get("actualBom").toString());
 
         // OD-Q33 level C: the Consultant has no way to add a Primary placement to a Zone.
@@ -350,7 +350,7 @@ class WallcraftFlowIntegrationTest {
         JsonNode placement = null;
         for (JsonNode z : project.get("layouts").get(0).get("zones")) {
             for (JsonNode pl : z.get("placements")) {
-                if (placement == null && "PRIMARY".equals(pl.get("classification").asText())) {
+                if (placement == null && "PRIMARY".equals(pl.get("classification").asString())) {
                     placement = pl;
                 }
             }
@@ -368,7 +368,7 @@ class WallcraftFlowIntegrationTest {
             }
         }
         assertThat(zone1).isNotNull();
-        assertThat(placement.get("designSkuId").asText()).isIn(PRIMARY, PRIMARY_ALT);
+        assertThat(placement.get("designSkuId").asString()).isIn(PRIMARY, PRIMARY_ALT);
         String placementBefore = placement.toString();
         String rowBefore = placementRow(placementId);
         // Re-targeted (WP-1 §7.G): a different-profile SKU, a move out of the source Zone (containment stays covered
@@ -397,7 +397,7 @@ class WallcraftFlowIntegrationTest {
         }
         assertThat(placementAfter).isNotNull();
         assertThat(placementAfter.toString()).isEqualTo(placementBefore);
-        assertThat(placementAfter.get("skuId").asText()).isEqualTo(placement.get("designSkuId").asText());
+        assertThat(placementAfter.get("skuId").asString()).isEqualTo(placement.get("designSkuId").asString());
 
         // The customer's wall is slightly smaller than the published one, so the Layout becomes 3980 × 2790.
         JsonNode sized = project.get("layouts").get(0);
@@ -437,16 +437,16 @@ class WallcraftFlowIntegrationTest {
         call(post("/api/project/projects/" + projectId + "/tps"), "consultant", null).andExpect(status().isConflict());
         project = ok(post("/api/project/projects/" + projectId + "/actual-bom/protect"), "consultant",
                 FlowFixtures.confirmation("APPR-" + projectId + "-1"));
-        assertThat(project.get("actualBomState").asText()).isEqualTo("PROTECTED");
-        assertThat(project.get("protectionReference").asText()).startsWith("PROT-" + projectId);
+        assertThat(project.get("actualBomState").asString()).isEqualTo("PROTECTED");
+        assertThat(project.get("protectionReference").asString()).startsWith("PROT-" + projectId);
         call(post("/api/project/projects/" + projectId + "/actual-bom/reopen"), "consultant", null)
                 .andExpect(status().isConflict());
 
         // --- TPS
         JsonNode tps = ok(post("/api/project/projects/" + projectId + "/tps"), "consultant", null);
-        String documentId = tps.get("documentId").asText();
+        String documentId = tps.get("documentId").asString();
         assertThat(documentId).startsWith("TPS-");
-        assertThat(tps.get("title").asText())
+        assertThat(tps.get("title").asString())
                 .isEqualTo("TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION");
         // C-01: the TPS reference carries no project identity or protection reference.
         assertThat(tps.has("configurationDesignId")).isFalse();
@@ -465,7 +465,7 @@ class WallcraftFlowIntegrationTest {
 
         // The source design is untouched by project work (AC-03).
         JsonNode source = ok(get("/api/design/designs/" + designId), "designer", null);
-        assertThat(source.get("layouts").get(0).get("zones").get(0).get("placements").get(0).get("skuId").asText())
+        assertThat(source.get("layouts").get(0).get("zones").get(0).get("placements").get(0).get("skuId").asString())
                 .isEqualTo(PRIMARY);
         assertThat(source.get("referenceBom")).hasSize(4);
 
@@ -484,7 +484,7 @@ class WallcraftFlowIntegrationTest {
         // design module's 422 problem on validate and on save, and a rejected save must not change the stored BOM.
         JsonNode design = ok(post("/api/design/designs"), "designer",
                 Map.of("name", "Malformed input probe", "wallType", "STRAIGHT"));
-        String designId = design.get("designId").asText();
+        String designId = design.get("designId").asString();
         long layoutId = design.get("layouts").get(0).get("layoutId").asLong();
         Map<String, Object> valid = bomLine(1, layoutId, null, PRIMARY, "PRIMARY", 3, "PCS", null);
         ok(put("/api/design/designs/" + designId + "/reference-bom"), "designer", Map.of("lines", List.of(valid)));

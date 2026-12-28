@@ -1,10 +1,10 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -96,7 +96,7 @@ class ProjectAccessIntegrationTest {
 
         // The owner completes the lifecycle and generates a TPS.
         fx.protect(base, OWNER);
-        String documentId = fx.ok(post(base + "/tps"), OWNER, null).get("documentId").asText();
+        String documentId = fx.ok(post(base + "/tps"), OWNER, null).get("documentId").asString();
         MvcResult own = fx.call(get(base + "/tps/" + documentId + "/content"), OWNER, null);
         assertThat(own.getResponse().getStatus()).isEqualTo(200);
         assertThat(own.getResponse().getContentAsByteArray()).startsWith("%PDF".getBytes());

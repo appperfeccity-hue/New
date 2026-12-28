@@ -1,13 +1,13 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -88,7 +88,7 @@ class WallItemIntegrationTest {
                 .as("nobody moves furniture in a project").isIn(404, 405);
 
         fx.protect(project, "consultant");
-        String document = fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asText();
+        String document = fx.ok(post(project + "/tps"), "consultant", null).get("documentId").asString();
         byte[] pdf = fx.call(get(project + "/tps/" + document + "/content"), "consultant", null).getResponse()
                 .getContentAsByteArray();
         StringBuilder text = new StringBuilder();
@@ -218,7 +218,7 @@ class WallItemIntegrationTest {
     private void rejected(MvcResult r, String code, String text) throws Exception {
         String content = r.getResponse().getContentAsString();
         assertThat(r.getResponse().getStatus()).as(content).isEqualTo(422);
-        assertThat(json.readTree(content).get("code").asText()).isEqualTo(code);
+        assertThat(json.readTree(content).get("code").asString()).isEqualTo(code);
         assertThat(content).contains(text);
     }
 }

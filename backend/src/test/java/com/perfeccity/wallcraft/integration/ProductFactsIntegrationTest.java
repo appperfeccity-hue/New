@@ -1,13 +1,13 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,7 +15,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.List;
 import java.util.Map;
@@ -50,7 +50,7 @@ class ProductFactsIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
     @Autowired
-    PostgreSQLContainer<?> postgres;
+    PostgreSQLContainer postgres;
 
     private FlowFixtures fx;
 
@@ -315,7 +315,7 @@ class ProductFactsIntegrationTest {
                 Map.entry("material", "WPC"), Map.entry("colourName", colour),
                 Map.entry("permittedClassifications", List.of(classification)),
                 Map.entry("technicalSpecifications", Map.of("INSTALLATION_METHOD", "ADHESIVE"))))
-                .get("specification").get("skuId").asText();
+                .get("specification").get("skuId").asString();
     }
 
     private JsonNode view(String sku) throws Exception {
@@ -327,7 +327,7 @@ class ProductFactsIntegrationTest {
     }
 
     private ObjectNode request(String sku) throws Exception {
-        ObjectNode r = spec(sku).deepCopy();
+        ObjectNode r = (ObjectNode) spec(sku).deepCopy();
         r.remove(List.of("skuId", "status"));
         return r;
     }
@@ -339,7 +339,7 @@ class ProductFactsIntegrationTest {
     }
 
     private List<String> colours(String sku) throws Exception {
-        return fx.ok(get("/api/product/skus/" + sku + "/variants"), "designer", null).findValuesAsText("skuId");
+        return fx.ok(get("/api/product/skus/" + sku + "/variants"), "designer", null).findValuesAsString("skuId");
     }
 
     private long firstPlacement(String base) throws Exception {
@@ -350,7 +350,7 @@ class ProductFactsIntegrationTest {
     private void assertRejected(MvcResult r, int status, String code, String text) throws Exception {
         String content = r.getResponse().getContentAsString();
         assertThat(r.getResponse().getStatus()).as(content).isEqualTo(status);
-        assertThat(json.readTree(content).get("code").asText()).isEqualTo(code);
+        assertThat(json.readTree(content).get("code").asString()).isEqualTo(code);
         if (text != null) {
             assertThat(content).contains(text);
         }

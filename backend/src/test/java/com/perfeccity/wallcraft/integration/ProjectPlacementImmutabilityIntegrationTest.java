@@ -1,12 +1,12 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
@@ -168,11 +168,11 @@ class ProjectPlacementImmutabilityIntegrationTest {
         for (Map<String, Object> row : stored) {
             JsonNode src = sourceById.get(((Number) row.get("source_placement_id")).longValue());
             assertThat(src).as("source of " + row).isNotNull();
-            assertThat(row.get("sku_id")).isEqualTo(src.get("skuId").asText()).isEqualTo(row.get("design_sku_id"));
-            assertThat(row.get("classification")).isEqualTo(src.get("classification").asText());
+            assertThat(row.get("sku_id")).isEqualTo(src.get("skuId").asString()).isEqualTo(row.get("design_sku_id"));
+            assertThat(row.get("classification")).isEqualTo(src.get("classification").asString());
             assertThat(decimal(row.get("x_mm"))).isEqualTo(decimal(src.get("xMm")));
             assertThat(decimal(row.get("y_mm"))).isEqualTo(decimal(src.get("yMm")));
-            assertThat(row.get("notes")).isEqualTo(src.get("notes").asText());
+            assertThat(row.get("notes")).isEqualTo(src.get("notes").asString());
             assertThat(((Number) row.get("source_zone_id")).longValue()).isEqualTo(src.get("zoneId").asLong());
             assertThat(((Number) row.get("source_layout_id")).longValue()).isEqualTo(d.layoutId());
         }
@@ -232,9 +232,9 @@ class ProjectPlacementImmutabilityIntegrationTest {
         fx.ok(post(base + "/actual-bom/approve"), OWNER, null);
         check.after("approve");
         fx.ok(post(base + "/actual-bom/protect"), OWNER, FlowFixtures.confirmation(
-                fx.ok(get(base), OWNER, null).get("approvalReference").asText()));
+                fx.ok(get(base), OWNER, null).get("approvalReference").asString()));
         check.after("protect");
-        String documentId = fx.ok(post(base + "/tps"), OWNER, null).get("documentId").asText();
+        String documentId = fx.ok(post(base + "/tps"), OWNER, null).get("documentId").asString();
         check.after("generate TPS");
 
         // B-E1, B-E2: section 3 lists the Designer-authored SKU, position and notes, not the Actual BOM SKU.
@@ -278,7 +278,7 @@ class ProjectPlacementImmutabilityIntegrationTest {
     private Design publishedDesign(FlowFixtures fx) throws Exception {
         JsonNode design = fx.ok(post("/api/design/designs"), "designer",
                 Map.of("name", "Immutability wall", "wallType", "STRAIGHT"));
-        String designId = design.get("designId").asText();
+        String designId = design.get("designId").asString();
         long layoutId = design.get("layouts").get(0).get("layoutId").asLong();
         byte[] dxf = new ClassPathResource("straight-wall-3-zones.dxf").getContentAsByteArray();
         JsonNode view = json.readTree(mvc.perform(multipart("/api/design/designs/" + designId + "/layouts/" + layoutId
@@ -287,8 +287,8 @@ class ProjectPlacementImmutabilityIntegrationTest {
                 .andReturn().getResponse().getContentAsString());
         List<String> dividers = new ArrayList<>();
         view.get("entities").forEach(e -> {
-            if ("DIVIDERS".equals(e.get("layer").asText())) {
-                dividers.add(e.get("id").asText());
+            if ("DIVIDERS".equals(e.get("layer").asString())) {
+                dividers.add(e.get("id").asString());
             }
         });
         design = fx.ok(post("/api/design/designs/" + designId + "/layouts/" + layoutId + "/geometry"), "designer",
@@ -320,7 +320,7 @@ class ProjectPlacementImmutabilityIntegrationTest {
     private static String project(FlowFixtures fx, Design d, boolean copyReferenceBom) throws Exception {
         return fx.ok(post("/api/project/projects"), OWNER, FlowFixtures.projectRequest(
                 d.designId(), copyReferenceBom))
-                .get("configurationDesignId").asText();
+                .get("configurationDesignId").asString();
     }
 
     private static List<JsonNode> placements(JsonNode detail) {

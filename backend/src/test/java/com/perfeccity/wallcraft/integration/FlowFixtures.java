@@ -1,7 +1,7 @@
 package com.perfeccity.wallcraft.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -66,7 +66,7 @@ final class FlowFixtures {
     /** The same design as {@link #publishedDesign()}, complete and valid but still a draft. */
     Published publishableDraft() throws Exception {
         JsonNode design = ok(post("/api/design/designs"), "designer", Map.of("name", "Fixture wall", "wallType", "STRAIGHT"));
-        String designId = design.get("designId").asText();
+        String designId = design.get("designId").asString();
         long layoutId = design.get("layouts").get(0).get("layoutId").asLong();
         byte[] dxf = new ClassPathResource("straight-wall-3-zones.dxf").getContentAsByteArray();
         JsonNode view = json.readTree(mvc.perform(multipart("/api/design/designs/" + designId + "/layouts/" + layoutId
@@ -75,8 +75,8 @@ final class FlowFixtures {
                 .andReturn().getResponse().getContentAsString());
         List<String> dividers = new ArrayList<>();
         view.get("entities").forEach(e -> {
-            if ("DIVIDERS".equals(e.get("layer").asText())) {
-                dividers.add(e.get("id").asText());
+            if ("DIVIDERS".equals(e.get("layer").asString())) {
+                dividers.add(e.get("id").asString());
             }
         });
         design = ok(post("/api/design/designs/" + designId + "/layouts/" + layoutId + "/geometry"), "designer",
@@ -141,14 +141,14 @@ final class FlowFixtures {
     /** Validates, approves and protects the Actual BOM; returns the protected project. */
     JsonNode protect(String project, String user) throws Exception {
         ok(post(project + "/actual-bom/validate"), user, null);
-        String reference = ok(post(project + "/actual-bom/approve"), user, null).get("approvalReference").asText();
+        String reference = ok(post(project + "/actual-bom/approve"), user, null).get("approvalReference").asString();
         return ok(post(project + "/actual-bom/protect"), user, confirmation(reference));
     }
 
     /** A PREPARED project owned by {@code user}: Reference BOM copied, customer's wall as large as the published one. */
     String preparedProject(String user, Published design) throws Exception {
         JsonNode p = ok(post("/api/project/projects"), user, projectRequest(design.designId(), true));
-        String id = p.get("configurationDesignId").asText();
+        String id = p.get("configurationDesignId").asString();
         for (JsonNode l : p.get("layouts")) {
             ok(put("/api/project/projects/" + id + "/layouts/" + l.get("sourceLayoutId").asLong() + "/wall"), user,
                     Map.of("wallWidthMm", l.get("publishedWall").get("widthMm"),
