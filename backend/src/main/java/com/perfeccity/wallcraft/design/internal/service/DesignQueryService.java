@@ -62,20 +62,30 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
     public Optional<PublishedDesign> getPublished(String designId) {
         return designs.findById(designId)
                 .filter(d -> d.getStatus() == DesignStatus.PUBLISHED)
-                .map(d -> {
-                    Structure s = structure(d.getDesignId());
-                    List<LayoutView> views = s.layouts().stream().map(l -> new LayoutView(l.getLayoutId(), l.getLabel(),
-                            l.getWidthMm(), l.getHeightMm(), wall(l), s.zonesOf(l).stream().map(z -> new ZoneView(z.getZoneId(),
-                                    z.getLabel(), z.getFaceIndex(), z.getAreaMm2(),
-                                    z.getPolygon().stream().map(p -> new double[]{p.get(0), p.get(1)}).toList(),
-                                    limits(z), s.placementsOf(z).stream().map(p -> new PlacementView(p.getPlacementId(),
-                                            p.getSkuId(), p.getClassification(), p.getXMm(), p.getYMm(), p.getNotes(),
-                                            List.copyOf(p.getOfferedColours())))
-                                            .toList())).toList(),
-                            s.itemsOf(l).stream().map(i -> new WallItemView(i.getWallItemId(), i.getSkuId(), i.getXMm(),
-                                    i.getYMm(), i.isRequired(), i.getNotes())).toList())).toList();
-                    return new PublishedDesign(reference(d), d.getDescription(), views);
-                });
+                .map(this::view);
+    }
+
+    @Override
+    public Optional<PublishedDesign> getPublication(String designId, String publicationReference) {
+        return designs.findById(designId)
+                .filter(d -> d.getStatus() != DesignStatus.DRAFT && d.isPublicationContentVerified())
+                .filter(d -> d.getPublicationReference().equals(publicationReference))
+                .map(this::view);
+    }
+
+    private PublishedDesign view(DesignTemplate d) {
+        Structure s = structure(d.getDesignId());
+        List<LayoutView> views = s.layouts().stream().map(l -> new LayoutView(l.getLayoutId(), l.getLabel(),
+                l.getWidthMm(), l.getHeightMm(), wall(l), s.zonesOf(l).stream().map(z -> new ZoneView(z.getZoneId(),
+                        z.getLabel(), z.getFaceIndex(), z.getAreaMm2(),
+                        z.getPolygon().stream().map(p -> new double[]{p.get(0), p.get(1)}).toList(),
+                        limits(z), s.placementsOf(z).stream().map(p -> new PlacementView(p.getPlacementId(),
+                                p.getSkuId(), p.getClassification(), p.getXMm(), p.getYMm(), p.getNotes(),
+                                List.copyOf(p.getOfferedColours())))
+                                .toList())).toList(),
+                s.itemsOf(l).stream().map(i -> new WallItemView(i.getWallItemId(), i.getSkuId(), i.getXMm(),
+                        i.getYMm(), i.isRequired(), i.getNotes())).toList())).toList();
+        return new PublishedDesign(reference(d), d.getDescription(), views);
     }
 
     @Override

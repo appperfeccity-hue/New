@@ -306,7 +306,8 @@ class WallcraftFlowIntegrationTest {
 
         // --- Project Truth
         JsonNode project = ok(post("/api/project/projects"), "consultant", Map.of("designId", designId,
-                "name", "Sharma residence", "siteName", "Flat 4B", "siteAddress", "Pune", "copyReferenceBom", true));
+                "name", "Sharma residence", "siteName", "Flat 4B", "siteAddress", "Pune", "copyReferenceBom", true,
+                "wallPurpose", "TV_UNIT", "wallType", "STRAIGHT"));
         String projectId = project.get("configurationDesignId").asText();
         assertThat(projectId).startsWith("PRJ-");
         assertThat(project.get("sourcePublicationReference").asText()).isEqualTo(publication);
@@ -398,8 +399,12 @@ class WallcraftFlowIntegrationTest {
         assertThat(placementAfter.toString()).isEqualTo(placementBefore);
         assertThat(placementAfter.get("skuId").asText()).isEqualTo(placement.get("designSkuId").asText());
 
-        ok(put("/api/project/projects/" + projectId + "/layouts/" + layoutId + "/dimensions"), "consultant",
-                Map.of("actualWidthMm", 3980, "actualHeightMm", 2790));
+        // The customer's wall is slightly smaller than the published one, so the Layout becomes 3980 × 2790.
+        JsonNode sized = project.get("layouts").get(0);
+        project = ok(put("/api/project/projects/" + projectId + "/layouts/" + layoutId + "/wall"), "consultant", Map.of(
+                "wallWidthMm", sized.get("publishedWall").get("widthMm").asDouble() * 3980 / sized.get("designWidthMm").asDouble(),
+                "wallHeightMm", sized.get("publishedWall").get("heightMm").asDouble() * 2790 / sized.get("designHeightMm").asDouble()));
+        assertThat(project.get("layouts").get(0).get("actualWidthMm").decimalValue()).isEqualByComparingTo("3980");
         project = ok(post("/api/project/projects/" + projectId + "/adaptations"), "consultant",
                 Map.of("sourceLayoutId", layoutId, "category", "OBSTRUCTION", "description", "Switchboard at 1200 mm"));
         assertThat(project.get("adaptations")).hasSize(1);
@@ -411,7 +416,9 @@ class WallcraftFlowIntegrationTest {
                 .andExpect(status().isUnprocessableEntity());
 
         ok(put("/api/project/projects/" + projectId + "/actual-bom"), "consultant", Map.of("lines", List.of(
-                projectLine(1, layoutId, z1, PRIMARY_ALT, "PRIMARY", 26, "PCS", null),
+                projectLine(1, layoutId, z1, PRIMARY, "PRIMARY", 26, "PCS", null),
+                projectLine(5, layoutId, z2, PRIMARY, "PRIMARY", 26, "PCS", null),
+                projectLine(6, layoutId, z3, PRIMARY_ALT, "PRIMARY", 26, "PCS", null),
                 projectLine(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1),
                 projectLine(4, layoutId, null, ADHESIVE, null, 7, "TUBE", null))));
         JsonNode variance = ok(get("/api/project/projects/" + projectId + "/actual-bom/variance"), "consultant", null);

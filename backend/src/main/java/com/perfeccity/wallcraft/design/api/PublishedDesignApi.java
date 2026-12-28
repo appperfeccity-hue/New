@@ -4,12 +4,18 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
-/** Read-only access to published Design Templates (BR-42). Unpublished or draft designs are never returned. */
+/** Read-only access to published Design Templates (BR-42). Drafts are never returned. */
 public interface PublishedDesignApi {
 
     List<DesignReference> listPublished();
 
     Optional<PublishedDesign> getPublished(String designId);
+
+    /**
+     * The exact publication a project was created from, also after the design has been withdrawn. Empty when the
+     * reference is not that of the design's retained content.
+     */
+    Optional<PublishedDesign> getPublication(String designId, String publicationReference);
 
     record PublishedDesign(DesignReference reference, String description, List<LayoutView> layouts) {
         public PublishedDesign {
@@ -53,6 +59,19 @@ public interface PublishedDesignApi {
         public ZoneView {
             polygon = List.copyOf(polygon);
             placements = List.copyOf(placements);
+        }
+
+        public double drawnWidthMm() {
+            return extent(0);
+        }
+
+        public double drawnHeightMm() {
+            return extent(1);
+        }
+
+        private double extent(int axis) {
+            return polygon.stream().mapToDouble(p -> p[axis]).max().orElse(0)
+                    - polygon.stream().mapToDouble(p -> p[axis]).min().orElse(0);
         }
     }
 

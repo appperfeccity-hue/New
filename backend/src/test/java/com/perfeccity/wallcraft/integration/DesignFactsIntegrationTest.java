@@ -186,8 +186,8 @@ class DesignFactsIntegrationTest {
         // The state of a design published before step 3A.
         jdbc.update("UPDATE design.design_template SET wall_purpose = NULL, room = NULL, lighting_type = NULL "
                 + "WHERE design_id = ?", draft.designId());
-        MvcResult r = fx.call(post("/api/project/projects"), "consultant", Map.of("designId", draft.designId(),
-                "name", "New", "siteName", "Site", "siteAddress", "Address", "copyReferenceBom", false));
+        MvcResult r = fx.call(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(
+                draft.designId(), false));
         rejected(r, "DESIGN_INCOMPLETE", "copy it");
         fx.ok(get(project + "/actual-bom/variance"), "consultant", null);
 
@@ -195,8 +195,7 @@ class DesignFactsIntegrationTest {
         String copyId = copy.get("designId").asText();
         fx.stateFacts(copyId);
         fx.ok(post("/api/design/designs/" + copyId + "/publish"), "designer", null);
-        fx.ok(post("/api/project/projects"), "consultant", Map.of("designId", copyId, "name", "New",
-                "siteName", "Site", "siteAddress", "Address", "copyReferenceBom", true));
+        fx.ok(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(copyId, true));
     }
 
     @Test

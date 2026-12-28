@@ -69,7 +69,8 @@ class WallItemIntegrationTest {
         fx.ok(post(items()), "designer", item(0, 2860, false));
         fx.ok(put(base + "/reference-bom"), "designer", Map.of("lines", List.of(
                 line(1, draft.layoutId(), draft.firstZoneId(), PRIMARY, "PRIMARY", 24, "PCS", null, false),
-                line(2, draft.layoutId(), null, SHELF, "ADD_ON", 2, "PCS", null, false))));
+                line(2, draft.layoutId(), null, SHELF, "ADD_ON", 2, "PCS", null, false),
+                FlowFixtures.otherPanels(draft, false).get(0), FlowFixtures.otherPanels(draft, false).get(1))));
         fx.ok(post(base + "/publish"), "designer", null);
 
         JsonNode published = fx.ok(get("/api/design/library/published/" + draft.designId()), "consultant", null)

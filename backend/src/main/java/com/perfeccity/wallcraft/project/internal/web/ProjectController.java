@@ -63,11 +63,42 @@ class ProjectController {
         return query.detail(service.update(id, c));
     }
 
-    @PutMapping("/projects/{id}/layouts/{layoutId}/dimensions")
-    ProjectViews.ProjectDetail dimensions(@PathVariable String id, @PathVariable long layoutId,
-                                          @RequestBody ProjectCommands.ActualDimensions c) {
-        service.setDimensions(id, layoutId, c);
+    @PutMapping("/projects/{id}/customer-wall")
+    ProjectViews.ProjectDetail stateWall(@PathVariable String id, @RequestBody ProjectCommands.StateWall c) {
+        return query.detail(service.stateWall(id, c));
+    }
+
+    @PutMapping("/projects/{id}/layouts/{layoutId}/wall")
+    ProjectViews.ProjectDetail enterWall(@PathVariable String id, @PathVariable long layoutId,
+                                         @RequestBody ProjectCommands.EnterWall c) {
+        service.enterWall(id, layoutId, c);
         return query.detail(id);
+    }
+
+    @PutMapping("/projects/{id}/layouts/{layoutId}/zones")
+    ProjectViews.ProjectDetail resizeZones(@PathVariable String id, @PathVariable long layoutId,
+                                           @RequestBody ProjectCommands.ResizeZones c) {
+        service.resizeZones(id, layoutId, c);
+        return query.detail(id);
+    }
+
+    @PutMapping("/projects/{id}/placements/{placementId}/colour")
+    ProjectViews.ProjectDetail chooseColour(@PathVariable String id, @PathVariable long placementId,
+                                            @RequestBody ProjectCommands.ChooseColour c) {
+        service.chooseColour(id, placementId, c);
+        return query.detail(id);
+    }
+
+    @PutMapping("/projects/{id}/wall-items/{wallItemId}/included")
+    ProjectViews.ProjectDetail includeItem(@PathVariable String id, @PathVariable long wallItemId,
+                                           @RequestBody ProjectCommands.IncludeItem c) {
+        service.includeItem(id, wallItemId, c);
+        return query.detail(id);
+    }
+
+    @PutMapping("/projects/{id}/furniture-check")
+    ProjectViews.ProjectDetail checkFurniture(@PathVariable String id, @RequestBody ProjectCommands.CheckFurniture c) {
+        return query.detail(service.checkFurniture(id, c));
     }
 
     @PostMapping("/projects/{id}/adaptations")

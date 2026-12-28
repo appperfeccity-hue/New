@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 
 /**
  * Project copy of furniture or a decor light that the Designer placed on the wall. Created once from the published
- * design and read-only afterwards, like {@link ProjectPlacement} (OWN-1). Leaving out an optional item is step 4.
+ * design. Its product and position are read-only, like {@link ProjectPlacement} (OWN-1); an optional item may be left out.
  */
 @Entity
 @Table(name = "project_wall_item", schema = "project")
@@ -43,6 +43,10 @@ public class ProjectWallItem {
     @Column(nullable = false, updatable = false)
     private boolean required;
 
+    /** False when the Consultant left an optional item out. The item and its position never change. */
+    @Column(nullable = false)
+    private boolean included = true;
+
     @Column(updatable = false)
     private String notes;
 
@@ -59,6 +63,18 @@ public class ProjectWallItem {
         this.yMm = yMm;
         this.required = required;
         this.notes = notes;
+    }
+
+    public void include(boolean included) {
+        this.included = included;
+    }
+
+    public boolean isIncluded() {
+        return included;
+    }
+
+    public Long getSourceWallItemId() {
+        return sourceWallItemId;
     }
 
     public Long getId() {

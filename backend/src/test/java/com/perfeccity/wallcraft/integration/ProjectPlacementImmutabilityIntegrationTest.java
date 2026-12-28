@@ -188,11 +188,17 @@ class ProjectPlacementImmutabilityIntegrationTest {
         };
 
         // B-C1: actual Layout dimensions remain available and are stored.
-        JsonNode detail = fx.ok(put(base + "/layouts/" + d.layoutId() + "/dimensions"), OWNER,
-                Map.of("actualWidthMm", 3980, "actualHeightMm", 2790));
+        // Step 4: the Consultant enters the wall, and the Layout follows in the published proportion.
+        assertUnavailable(fx.call(put(base + "/layouts/" + d.layoutId() + "/dimensions"), OWNER,
+                Map.of("actualWidthMm", 3980, "actualHeightMm", 2790)), "typing a Layout size");
+        JsonNode publishedWall = fx.ok(get(base), OWNER, null).get("layouts").get(0).get("publishedWall");
+        JsonNode publishedLayout = fx.ok(get(base), OWNER, null).get("layouts").get(0);
+        JsonNode detail = fx.ok(put(base + "/layouts/" + d.layoutId() + "/wall"), OWNER, Map.of(
+                "wallWidthMm", publishedWall.get("widthMm").asDouble() * 3980 / publishedLayout.get("designWidthMm").asDouble(),
+                "wallHeightMm", publishedWall.get("heightMm").asDouble() * 2790 / publishedLayout.get("designHeightMm").asDouble()));
         assertThat(detail.get("layouts").get(0).get("actualWidthMm").decimalValue()).isEqualByComparingTo("3980");
         assertThat(detail.get("layouts").get(0).get("actualHeightMm").decimalValue()).isEqualByComparingTo("2790");
-        check.after("dimensions");
+        check.after("wall");
 
         // B-C2: adaptations can be added and removed.
         detail = fx.ok(post(base + "/adaptations"), OWNER,
@@ -209,15 +215,15 @@ class ProjectPlacementImmutabilityIntegrationTest {
         fx.ok(post(base + "/actual-bom/copy-reference"), OWNER, null);
         check.after("copy reference");
 
-        // The Actual BOM uses a different permitted SKU (the OAK variant) for Z1; the placement keeps WAL.
+        // Step 4: the panels of the Actual BOM are those on the wall.
         List<Map<String, Object>> lines = List.of(
-                line(1, d.layoutId(), d.z1(), PRIMARY_ALT, "PRIMARY", 26, "PCS", null, true),
-                line(2, d.layoutId(), d.z1(), OPTION, "OPTION", 2, "PCS", 1, true),
+                line(1, d.layoutId(), null, PRIMARY, "PRIMARY", 78, "PCS", null, true),
+                line(2, d.layoutId(), null, OPTION, "OPTION", 2, "PCS", 1, true),
                 line(3, d.layoutId(), null, ADHESIVE, null, 7, "TUBE", null, true));
         fx.ok(post(base + "/actual-bom/preview"), OWNER, Map.of("lines", lines));
         check.after("preview");
         detail = fx.ok(put(base + "/actual-bom"), OWNER, Map.of("lines", lines));
-        assertThat(detail.get("actualBom").toString()).contains(PRIMARY_ALT);
+        assertThat(detail.get("actualBom").toString()).contains("78");
         check.after("save Actual BOM");
         fx.ok(get(base + "/actual-bom/variance"), OWNER, null);
         check.after("variance");
@@ -244,7 +250,7 @@ class ProjectPlacementImmutabilityIntegrationTest {
         String placementsSection = text.substring(s3, s4);
         String bomSection = text.substring(s4);
         assertThat(placementsSection).doesNotContain(PRIMARY_ALT);
-        assertThat(bomSection).contains(PRIMARY_ALT);
+        assertThat(bomSection).contains(PRIMARY).contains("78");
         // One row per placement, in Zone order: Designer SKU, then the position (empty for Z2), then the notes.
         String sku = Pattern.quote(PRIMARY);
         assertThat(placementsSection).containsPattern("\\S+ Z1 " + sku + " .*?PRIMARY .*?"
@@ -311,8 +317,8 @@ class ProjectPlacementImmutabilityIntegrationTest {
     }
 
     private static String project(FlowFixtures fx, Design d, boolean copyReferenceBom) throws Exception {
-        return fx.ok(post("/api/project/projects"), OWNER, Map.of("designId", d.designId(), "name", "Immutability",
-                "siteName", "Site", "siteAddress", "Address", "copyReferenceBom", copyReferenceBom))
+        return fx.ok(post("/api/project/projects"), OWNER, FlowFixtures.projectRequest(
+                d.designId(), copyReferenceBom))
                 .get("configurationDesignId").asText();
     }
 

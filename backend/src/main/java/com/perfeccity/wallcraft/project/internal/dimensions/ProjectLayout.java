@@ -9,7 +9,10 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/** Actual site dimensions of one source Layout (Project Truth, BR-50). */
+/**
+ * One source Layout on the customer's wall (Project Truth, BR-50). The Consultant enters the wall; the Layout follows it
+ * in the published proportion and is never typed.
+ */
 @Entity
 @Table(name = "project_layout", schema = "project")
 public class ProjectLayout {
@@ -40,6 +43,13 @@ public class ProjectLayout {
     @Column(name = "actual_height_mm", nullable = false)
     private BigDecimal actualHeightMm;
 
+    /** The customer's wall; null until entered. */
+    @Column(name = "wall_width_mm")
+    private BigDecimal wallWidthMm;
+
+    @Column(name = "wall_height_mm")
+    private BigDecimal wallHeightMm;
+
     protected ProjectLayout() {
     }
 
@@ -54,9 +64,20 @@ public class ProjectLayout {
         this.actualHeightMm = designHeightMm;
     }
 
-    public void setActualDimensions(BigDecimal width, BigDecimal height) {
-        this.actualWidthMm = width;
-        this.actualHeightMm = height;
+    public void putOnWall(BigDecimal wallWidthMm, BigDecimal wallHeightMm, BigDecimal layoutWidthMm,
+                          BigDecimal layoutHeightMm) {
+        this.wallWidthMm = wallWidthMm;
+        this.wallHeightMm = wallHeightMm;
+        this.actualWidthMm = layoutWidthMm;
+        this.actualHeightMm = layoutHeightMm;
+    }
+
+    public BigDecimal getWallWidthMm() {
+        return wallWidthMm;
+    }
+
+    public BigDecimal getWallHeightMm() {
+        return wallHeightMm;
     }
 
     public Long getId() {
