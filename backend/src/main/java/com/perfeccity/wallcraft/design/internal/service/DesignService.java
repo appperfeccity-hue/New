@@ -15,6 +15,7 @@ import com.perfeccity.wallcraft.design.internal.persistence.ReferenceBomLineRepo
 import com.perfeccity.wallcraft.design.internal.persistence.ZoneRepository;
 import com.perfeccity.wallcraft.design.internal.placement.Placement;
 import com.perfeccity.wallcraft.design.internal.placement.PlacementRules;
+import com.perfeccity.wallcraft.design.internal.publication.DesignFactsPolicy;
 import com.perfeccity.wallcraft.design.internal.publication.PublicationPolicy;
 import com.perfeccity.wallcraft.design.internal.referencebom.ReferenceBomLine;
 import com.perfeccity.wallcraft.design.internal.referencebom.ReferenceBomValidation;
@@ -135,6 +136,7 @@ public class DesignService {
         String newId = String.format("DSN-%05d", designs.nextDesignNumber());
         DesignTemplate copy = designs.save(new DesignTemplate(newId, name, source.getDescription(),
                 source.getWallType(), currentUser()));
+        copy.describe(source.getWallPurpose(), source.getRoom(), source.getLightingType());
 
         Map<Long, Long> layoutIds = new HashMap<>();
         for (Layout l : layouts.findByDesignIdOrderByPosition(designId)) {
@@ -153,8 +155,10 @@ public class DesignService {
             zoneIds.put(z.getZoneId(), zones.save(z.copyFor(layoutIds.get(z.getLayoutId()))).getZoneId());
         }
         for (Placement p : placements.findByZoneIdInOrderByPlacementId(zoneIds.keySet())) {
-            placements.save(new Placement(zoneIds.get(p.getZoneId()), p.getSkuId(), p.getClassification(), p.getXMm(),
-                    p.getYMm(), p.getNotes()));
+            Placement created = new Placement(zoneIds.get(p.getZoneId()), p.getSkuId(), p.getClassification(),
+                    p.getXMm(), p.getYMm(), p.getNotes());
+            created.offerColours(p.getOfferedColours());
+            placements.save(created);
         }
         for (ReferenceBomLine l : bomLines.findByDesignIdOrderByLineNo(designId)) {
             bomLines.save(new ReferenceBomLine(newId, l.getLineNo(),
@@ -182,6 +186,51 @@ public class DesignService {
                     "A design that has been published cannot be deleted; withdraw it instead");
         }
         designs.delete(design);
+    }
+
+    // ------------------------------------------------------------------ facts of the published design (step 3A)
+
+    public DesignTemplate describe(String designId, DesignCommands.DescribeDesign c) {
+        DesignTemplate design = editable(designId);
+        design.describe(c.wallPurpose(), c.room(), c.lightingType());
+        return design;
+    }
+
+    public Layout placeOnWall(String designId, long layoutId, DesignCommands.PlaceOnWall c) {
+        DesignTemplate design = editable(designId);
+        Layout layout = layout(design, layoutId);
+        List<String> v = DesignFactsPolicy.wall(layout, c.wallWidthMm(), c.wallHeightMm(), c.xMm(), c.yMm());
+        if (!v.isEmpty()) {
+            throw DesignProblem.rejected("WALL_INVALID", "The wall was not saved", v);
+        }
+        layout.placeOnWall(c.wallWidthMm(), c.wallHeightMm(), c.xMm(), c.yMm());
+        design.touch();
+        return layout;
+    }
+
+    public Zone limitZone(String designId, long zoneId, DesignCommands.LimitZone c) {
+        DesignTemplate design = editable(designId);
+        Zone zone = zone(design, zoneId);
+        List<String> v = DesignFactsPolicy.limits(zone, c.minWidthMm(), c.maxWidthMm(), c.minHeightMm(), c.maxHeightMm());
+        if (!v.isEmpty()) {
+            throw DesignProblem.rejected("ZONE_LIMITS_INVALID", "The Zone limits were not saved", v);
+        }
+        zone.limit(c.minWidthMm(), c.maxWidthMm(), c.minHeightMm(), c.maxHeightMm());
+        design.touch();
+        return zone;
+    }
+
+    public Placement offerColours(String designId, long placementId, DesignCommands.OfferColours c) {
+        DesignTemplate design = editable(designId);
+        Placement placement = placement(design, placementId);
+        List<String> v = skuValidator.checkOfferedColours("Placement of " + placement.getSkuId(), placement.getSkuId(),
+                placement.getClassification(), c.skuIds());
+        if (!v.isEmpty()) {
+            throw DesignProblem.rejected("COLOURS_INVALID", "The offered colours were not saved", v);
+        }
+        placement.offerColours(c.skuIds());
+        design.touch();
+        return placement;
     }
 
     // ------------------------------------------------------------------ layout & geometry
@@ -549,7 +598,7 @@ public class DesignService {
         return design;
     }
 
-    /** SKUs the design uses as PRIMARY, in placements or in the Reference BOM (lock scope, ADR-Q1). */
+    /** SKUs the design uses or offers as PRIMARY: placements, their colours and the Reference BOM (ADR-Q1). */
     private Set<String> primarySkuIds(DesignTemplate design) {
         Set<Long> layoutIds = layouts.findByDesignIdOrderByPosition(design.getDesignId()).stream()
                 .map(Layout::getLayoutId).collect(Collectors.toSet());
@@ -557,7 +606,10 @@ public class DesignService {
                 .map(Zone::getZoneId).collect(Collectors.toSet());
         Set<String> out = new HashSet<>();
         placements.findByZoneIdInOrderByPlacementId(zoneIds).stream()
-                .filter(p -> PRIMARY.equals(p.getClassification())).forEach(p -> out.add(p.getSkuId()));
+                .filter(p -> PRIMARY.equals(p.getClassification())).forEach(p -> {
+                    out.add(p.getSkuId());
+                    out.addAll(p.getOfferedColours());
+                });
         bomLines.findByDesignIdOrderByLineNo(design.getDesignId()).stream()
                 .filter(l -> PRIMARY.equals(l.getClassification())).forEach(l -> out.add(l.getSkuId()));
         return out;
@@ -584,6 +636,7 @@ public class DesignService {
         List<ReferenceBomLine> lines = bomLines.findByDesignIdOrderByLineNo(design.getDesignId());
         List<String> blockers = new ArrayList<>(PublicationPolicy.structuralBlockers(designLayouts, zonesByLayout,
                 designPlacements.size(), lines.size()));
+        blockers.addAll(DesignFactsPolicy.missingOrInvalid(design, designLayouts, zonesByLayout));
         if (!design.isPublicationContentVerified()) {
             blockers.add("This design was withdrawn before published designs were locked, so its content may differ "
                     + "from publication " + design.getPublicationReference() + "; copy it as a new design instead");
@@ -595,6 +648,8 @@ public class DesignService {
         Map<String, ProductSpecification> specs = skuValidator.load(skuIds);
         for (Placement p : designPlacements) {
             skuValidator.check("Placement " + p.getPlacementId(), p.getSkuId(), p.getClassification(), specs, blockers);
+            blockers.addAll(skuValidator.checkOfferedColours("Placement of " + p.getSkuId(), p.getSkuId(),
+                    p.getClassification(), p.getOfferedColours()));
         }
         // Contract 1 (C3): an add-on needs a recorded clearance, or a recorded "not needed". Missing is never a pass.
         Set<String> addOns = new TreeSet<>();

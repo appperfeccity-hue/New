@@ -44,6 +44,19 @@ public class Layout {
     @Column(name = "height_mm", nullable = false)
     private BigDecimal heightMm;
 
+    /** The wall this Layout was drawn for, and the Layout's bottom-left corner on it. All four or none. */
+    @Column(name = "wall_width_mm")
+    private BigDecimal wallWidthMm;
+
+    @Column(name = "wall_height_mm")
+    private BigDecimal wallHeightMm;
+
+    @Column(name = "wall_x_mm")
+    private BigDecimal wallXMm;
+
+    @Column(name = "wall_y_mm")
+    private BigDecimal wallYMm;
+
     @Column(name = "dxf_storage_key")
     private String dxfStorageKey;
 
@@ -85,6 +98,7 @@ public class Layout {
     /** The same Layout and validated geometry for another design. The DXF is attached separately by the caller. */
     public Layout copyFor(String newDesignId) {
         Layout copy = new Layout(newDesignId, label, position, widthMm, heightMm);
+        copy.placeOnWall(wallWidthMm, wallHeightMm, wallXMm, wallYMm);
         copy.geometryStatus = geometryStatus;
         copy.geometryFingerprint = geometryFingerprint;
         copy.geometryInput = geometryInput == null ? null : new LinkedHashMap<>(geometryInput);
@@ -92,6 +106,17 @@ public class Layout {
         copy.geometryWarnings = geometryWarnings == null ? null : new ArrayList<>(geometryWarnings);
         copy.geometryProcessedAt = geometryProcessedAt;
         return copy;
+    }
+
+    public void placeOnWall(BigDecimal wallWidthMm, BigDecimal wallHeightMm, BigDecimal xMm, BigDecimal yMm) {
+        this.wallWidthMm = wallWidthMm;
+        this.wallHeightMm = wallHeightMm;
+        this.wallXMm = xMm;
+        this.wallYMm = yMm;
+    }
+
+    public boolean onWall() {
+        return wallWidthMm != null;
     }
 
     public void resize(BigDecimal widthMm, BigDecimal heightMm) {
@@ -150,6 +175,22 @@ public class Layout {
 
     public BigDecimal getHeightMm() {
         return heightMm;
+    }
+
+    public BigDecimal getWallWidthMm() {
+        return wallWidthMm;
+    }
+
+    public BigDecimal getWallHeightMm() {
+        return wallHeightMm;
+    }
+
+    public BigDecimal getWallXMm() {
+        return wallXMm;
+    }
+
+    public BigDecimal getWallYMm() {
+        return wallYMm;
     }
 
     public String getDxfStorageKey() {

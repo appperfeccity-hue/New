@@ -93,7 +93,25 @@ final class FlowFixtures {
                 line(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null, false),
                 line(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1, false),
                 line(3, layoutId, null, ADHESIVE, null, 6, "TUBE", null, false))));
+        stateFacts(designId);
         return new Published(designId, layoutId, z1);
+    }
+
+    /** States the facts a design needs for publication (step 3A), with every Zone fixed at its drawn size. */
+    void stateFacts(String designId) throws Exception {
+        String base = "/api/design/designs/" + designId;
+        JsonNode d = ok(put(base + "/facts"), "designer",
+                Map.of("wallPurpose", "TV_UNIT", "room", "LIVING_ROOM", "lightingType", "PROFILE"));
+        for (JsonNode l : d.get("layouts")) {
+            ok(put(base + "/layouts/" + l.get("layoutId").asLong() + "/wall"), "designer", Map.of(
+                    "wallWidthMm", l.get("widthMm").asInt() + 200, "wallHeightMm", l.get("heightMm").asInt() + 100,
+                    "xMm", 100, "yMm", 0));
+            for (JsonNode z : l.get("zones")) {
+                ok(put(base + "/zones/" + z.get("zoneId").asLong() + "/limits"), "designer", Map.of(
+                        "minWidthMm", z.get("drawnWidthMm"), "maxWidthMm", z.get("drawnWidthMm"),
+                        "minHeightMm", z.get("drawnHeightMm"), "maxHeightMm", z.get("drawnHeightMm")));
+            }
+        }
     }
 
     /** A PREPARED project owned by {@code user}, with the Reference BOM copied and actual dimensions set. */

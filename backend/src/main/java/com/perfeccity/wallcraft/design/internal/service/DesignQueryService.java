@@ -61,11 +61,12 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
                 .map(d -> {
                     Structure s = structure(d.getDesignId());
                     List<LayoutView> views = s.layouts().stream().map(l -> new LayoutView(l.getLayoutId(), l.getLabel(),
-                            l.getWidthMm(), l.getHeightMm(), s.zonesOf(l).stream().map(z -> new ZoneView(z.getZoneId(),
+                            l.getWidthMm(), l.getHeightMm(), wall(l), s.zonesOf(l).stream().map(z -> new ZoneView(z.getZoneId(),
                                     z.getLabel(), z.getFaceIndex(), z.getAreaMm2(),
                                     z.getPolygon().stream().map(p -> new double[]{p.get(0), p.get(1)}).toList(),
-                                    s.placementsOf(z).stream().map(p -> new PlacementView(p.getPlacementId(),
-                                            p.getSkuId(), p.getClassification(), p.getXMm(), p.getYMm(), p.getNotes()))
+                                    limits(z), s.placementsOf(z).stream().map(p -> new PlacementView(p.getPlacementId(),
+                                            p.getSkuId(), p.getClassification(), p.getXMm(), p.getYMm(), p.getNotes(),
+                                            List.copyOf(p.getOfferedColours())))
                                             .toList())).toList())).toList();
                     return new PublishedDesign(reference(d), d.getDescription(), views);
                 });
@@ -113,9 +114,10 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
         List<DesignViews.LayoutDetail> layoutDetails = s.layouts().stream().map(l -> new DesignViews.LayoutDetail(
                 l.getLayoutId(), l.getLabel(), l.getWidthMm(), l.getHeightMm(), l.getGeometryStatus(),
                 l.getDxfFileName(), l.getGeometryInput(), l.getGeometryStats(), l.getGeometryWarnings(),
-                l.getGeometryProcessedAt(),
+                l.getGeometryProcessedAt(), wall(l),
                 s.zonesOf(l).stream().map(z -> new DesignViews.ZoneDetail(z.getZoneId(), z.getLabel(), z.getFaceIndex(),
                         z.getAreaMm2(), z.getCentroidX(), z.getCentroidY(), z.getPolygon(), z.getAdjacentFaces(),
+                        z.rectangular(), z.drawnWidthMm(), z.drawnHeightMm(), limits(z),
                         s.placementsOf(z).stream().map(DesignQueryService::placement).toList())).toList())).toList();
         List<DesignViews.BomLine> lines = bomLines.findByDesignIdOrderByLineNo(designId).stream()
                 .map(l -> new DesignViews.BomLine(l.getLineNo(), l.getLayoutId(), l.getZoneId(), l.getSkuId(),
@@ -124,17 +126,31 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
         List<String> blockers = d.getStatus() == DesignStatus.PUBLISHED ? List.of() : designService.publicationBlockers(d);
         return new DesignViews.DesignDetail(d.getDesignId(), d.getName(), d.getDescription(), d.getWallType().name(),
                 d.getStatus().name(), d.getPublicationReference(), d.getPublicationCount(), d.getPublishedAt(),
-                d.getUpdatedAt(), layoutDetails, lines, blockers);
+                d.getUpdatedAt(), name(d.getWallPurpose()), name(d.getRoom()), name(d.getLightingType()), layoutDetails, lines, blockers);
     }
 
     static DesignViews.PlacementDetail placement(Placement p) {
         return new DesignViews.PlacementDetail(p.getPlacementId(), p.getZoneId(), p.getSkuId(), p.getClassification(),
-                p.getXMm(), p.getYMm(), p.getNotes());
+                p.getXMm(), p.getYMm(), p.getNotes(), List.copyOf(p.getOfferedColours()));
     }
 
     private DesignReference reference(DesignTemplate d) {
         return new DesignReference(d.getDesignId(), d.getName(), d.getWallType().name(), d.getStatus().name(),
-                d.getPublicationReference(), d.getPublishedAt());
+                d.getPublicationReference(), d.getPublishedAt(), name(d.getWallPurpose()), name(d.getRoom()),
+                name(d.getLightingType()), d.statesItsFacts());
+    }
+
+    private static String name(Enum<?> e) {
+        return e == null ? null : e.name();
+    }
+
+    private static WallView wall(Layout l) {
+        return l.onWall() ? new WallView(l.getWallWidthMm(), l.getWallHeightMm(), l.getWallXMm(), l.getWallYMm()) : null;
+    }
+
+    private static ZoneLimits limits(Zone z) {
+        return z.limited() ? new ZoneLimits(z.getMinWidthMm(), z.getMaxWidthMm(), z.getMinHeightMm(), z.getMaxHeightMm())
+                : null;
     }
 
     private record Structure(List<Layout> layouts, Map<Long, List<Zone>> zones, Map<Long, List<Placement>> placements) {

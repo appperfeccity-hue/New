@@ -88,6 +88,11 @@ public class ProjectService {
         PublishedDesignApi.PublishedDesign design = sourceDesigns.published(c.designId())
                 .orElseThrow(() -> ProjectProblem.rejected("DESIGN_NOT_PUBLISHED",
                         "Only a published Design Template can be instantiated", List.of()));
+        if (!design.reference().selectable()) {
+            throw ProjectProblem.rejected("DESIGN_INCOMPLETE", "This design was published before designs had to state "
+                    + "their wall purpose, room, lighting, wall size and Zone limits. The Designer must copy it, "
+                    + "complete the copy and publish that", List.of());
+        }
         String id = String.format("PRJ-%05d", projects.nextConfigurationNumber());
         ProjectConfiguration project = projects.save(new ProjectConfiguration(id, c.name().trim(), c.siteName(),
                 c.siteAddress(), design.reference().designId(), design.reference().publicationReference(),

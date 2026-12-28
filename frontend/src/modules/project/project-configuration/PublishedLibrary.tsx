@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../../shared/api/client';
 import type { DesignReference, ProjectDetail, PublishedDesignDetail } from '../../../shared/types/api';
+import { LIGHTING_TYPES, ROOMS, WALL_PURPOSES, WALL_TYPES } from '../../../shared/designFacts';
 import { ZoneCanvas } from '../../../shared/components/ZoneCanvas';
-import { Card, Field, ProblemAlert, fmtArea, fmtDate, useLoad } from '../../../shared/components/ui';
+import { Card, Field, Notice, ProblemAlert, fmtArea, fmtDate, useLoad } from '../../../shared/components/ui';
 
 /** Screen 5 — Design Library (Consultant): published designs only; instantiate a project from one. */
 export function PublishedLibrary() {
@@ -14,6 +15,7 @@ export function PublishedLibrary() {
     : Promise.resolve(null)), [selected]);
   const [form, setForm] = useState({ name: '', siteName: '', siteAddress: '', copyReferenceBom: true });
   const [error, setError] = useState<unknown>(null);
+  const [filter, setFilter] = useState({ wallPurpose: '', wallType: '', lightingType: '' });
 
   const create = async () => {
     setError(null);
@@ -26,23 +28,38 @@ export function PublishedLibrary() {
   };
 
   const d = detail.data;
+  const rows = (list.data ?? []).filter((r) => (!filter.wallPurpose || r.wallPurpose === filter.wallPurpose)
+    && (!filter.wallType || r.wallType === filter.wallType) && (!filter.lightingType || r.lightingType === filter.lightingType));
+  const pick = (key: keyof typeof filter, all: string, options: Record<string, string>) => (
+    <select value={filter[key]} aria-label={all} onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}>
+      <option value="">{all}</option>
+      {Object.entries(options).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+    </select>
+  );
   return (
     <div className="page">
       <div className="page-head"><h1>Design Library</h1><span className="muted">Published designs</span></div>
       <ProblemAlert error={error ?? list.error ?? detail.error} onClose={() => setError(null)} />
       <div className="grid-2">
-        <Card title={`${list.data?.length ?? 0} published design(s)`}>
+        <Card title={`${rows.length} published design(s)`} actions={<>
+          {pick('wallPurpose', 'All walls', WALL_PURPOSES)}
+          {pick('wallType', 'All shapes', WALL_TYPES)}
+          {pick('lightingType', 'All lighting', LIGHTING_TYPES)}
+        </>}>
           <table className="table">
-            <thead><tr><th>Design</th><th>Name</th><th>Wall</th><th>Publication</th><th>Published</th></tr></thead>
+            <thead><tr><th>Design</th><th>Name</th><th>Wall</th><th>Shape</th><th>Room</th><th>Lighting</th><th>Publication</th><th>Published</th></tr></thead>
             <tbody>
-              {(list.data ?? []).map((r) => (
+              {rows.map((r) => (
                 <tr key={r.designId} className={`clickable ${selected === r.designId ? 'row-selected' : ''}`}
                   onClick={() => { setSelected(r.designId); setForm((f) => ({ ...f, name: f.name || r.name })); }}>
-                  <td><code>{r.designId}</code></td><td>{r.name}</td><td>{r.wallType}</td>
+                  <td><code>{r.designId}</code></td><td>{r.name}</td>
+                  <td>{r.wallPurpose ? WALL_PURPOSES[r.wallPurpose] : 'Not stated'}</td><td>{WALL_TYPES[r.wallType] ?? r.wallType}</td>
+                  <td>{r.room ? ROOMS[r.room] : '—'}</td><td>{r.lightingType ? LIGHTING_TYPES[r.lightingType] : '—'}</td>
                   <td><code>{r.publicationReference}</code></td><td>{fmtDate(r.publishedAt)}</td>
                 </tr>
               ))}
-              {list.data?.length === 0 && <tr><td colSpan={5} className="muted">Nothing has been published yet.</td></tr>}
+              {list.data && rows.length === 0 && <tr><td colSpan={8} className="muted">{list.data.length === 0
+                ? 'Nothing has been published yet.' : 'No published design matches these filters.'}</td></tr>}
             </tbody>
           </table>
         </Card>
@@ -51,7 +68,8 @@ export function PublishedLibrary() {
             {d.design.description && <p>{d.design.description}</p>}
             {d.design.layouts.map((l) => (
               <div key={l.layoutId}>
-                <h3>Layout {l.label} <span className="muted">{Number(l.widthMm)} × {Number(l.heightMm)} mm · {l.zones.length} zone(s)</span></h3>
+                <h3>Layout {l.label} <span className="muted">{Number(l.widthMm)} × {Number(l.heightMm)} mm · {l.zones.length} zone(s)
+                  {l.wall && ` · drawn for a wall of ${Number(l.wall.widthMm)} × ${Number(l.wall.heightMm)} mm`}</span></h3>
                 <ZoneCanvas widthMm={Number(l.widthMm)} heightMm={Number(l.heightMm)} height={220}
                   zones={l.zones.map((z) => ({ id: z.zoneId, label: z.label, polygon: z.polygon }))}
                   markers={l.zones.flatMap((z) => z.placements.map((p) => ({ id: p.placementId, zoneId: z.zoneId, label: p.skuId, x: Number(p.xMm), y: Number(p.yMm) })))} />
@@ -73,7 +91,9 @@ export function PublishedLibrary() {
             </div>
             <label className="check"><input type="checkbox" checked={form.copyReferenceBom}
               onChange={(e) => setForm({ ...form, copyReferenceBom: e.target.checked })} /> Start the Actual BOM from the Reference BOM</label>
-            <div className="toolbar"><button className="btn btn-primary" disabled={!form.name.trim()} onClick={create}>Create project</button></div>
+            {!d.design.reference.selectable && <Notice kind="warn">This design was published before it had to state its wall,
+              lighting and size limits. The Designer must copy and complete it before a new project can use it.</Notice>}
+            <div className="toolbar"><button className="btn btn-primary" disabled={!form.name.trim() || !d.design.reference.selectable} onClick={create}>Create project</button></div>
           </Card>
         ) : <Card><p className="muted">Select a published design to preview it and start a project.</p></Card>}
       </div>

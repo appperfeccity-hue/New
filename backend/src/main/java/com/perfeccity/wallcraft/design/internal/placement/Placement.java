@@ -1,13 +1,19 @@
 package com.perfeccity.wallcraft.design.internal.placement;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Set;
+import java.util.TreeSet;
 
 /** Product placement. Belongs to a Zone (BR-30) and references one SKU (BR-34). Not a geometric parent. */
 @Entity
@@ -36,6 +42,12 @@ public class Placement {
 
     private String notes;
 
+    /** Further colours of the placed wall panel that a project may choose; the placed colour is always available. */
+    @ElementCollection
+    @CollectionTable(name = "placement_colour", schema = "design", joinColumns = @JoinColumn(name = "placement_id"))
+    @Column(name = "sku_id")
+    private Set<String> offeredColours = new TreeSet<>();
+
     protected Placement() {
     }
 
@@ -50,6 +62,15 @@ public class Placement {
         this.xMm = xMm;
         this.yMm = yMm;
         this.notes = notes;
+    }
+
+    public void offerColours(Collection<String> skuIds) {
+        offeredColours.clear();
+        offeredColours.addAll(skuIds);
+    }
+
+    public Set<String> getOfferedColours() {
+        return new TreeSet<>(offeredColours);
     }
 
     public Long getPlacementId() {

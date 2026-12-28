@@ -1,13 +1,18 @@
 package com.perfeccity.wallcraft.design.internal.skuassociation;
 
 import com.perfeccity.wallcraft.product.api.ProductQueryApi;
+import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Validates SKU references against Product Truth, read through {@code product :: api} only. The design module never
@@ -50,6 +55,36 @@ public class SkuAssociationValidator {
         } else if (!spec.installationProduct()) {
             violations.add(context + ": classification is required for SKU " + skuId);
         }
+    }
+
+    /**
+     * Colours offered for a placed wall panel must be further colours of that same product, as linked by Admin, and
+     * must themselves be usable as a wall panel.
+     */
+    public List<String> checkOfferedColours(String context, String skuId, String classification,
+                                            Collection<String> offered) {
+        if (offered.isEmpty()) {
+            return List.of();
+        }
+        List<String> v = new ArrayList<>();
+        ProductSpecification placed = products.getProduct(skuId).orElse(null);
+        if (parse(classification) != BomClassification.PRIMARY || placed == null
+                || placed.primaryRole() != ProductRole.PANEL) {
+            return List.of(context + ": colours are offered for wall panels only");
+        }
+        Map<String, ProductSpecification> linked = products.findVariantsOf(skuId).stream()
+                .collect(Collectors.toMap(ProductSpecification::skuId, Function.identity()));
+        for (String id : new TreeSet<>(offered)) {
+            ProductSpecification colour = linked.get(id);
+            if (skuId.equals(id)) {
+                v.add(context + ": " + id + " is the placed colour and is always available");
+            } else if (colour == null) {
+                v.add(context + ": " + id + " is not an active, linked colour of " + skuId);
+            } else if (!colour.permits(BomClassification.PRIMARY) || colour.primaryRole() != ProductRole.PANEL) {
+                v.add(context + ": " + id + " is not set up as a wall panel; Admin must assign its Product Role");
+            }
+        }
+        return v;
     }
 
     public static BomClassification parse(String classification) {

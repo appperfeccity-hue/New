@@ -17,22 +17,40 @@ public interface PublishedDesignApi {
         }
     }
 
-    record LayoutView(long layoutId, String label, BigDecimal widthMm, BigDecimal heightMm, List<ZoneView> zones) {
+    /** The wall a Layout was drawn for, with the Layout's bottom-left corner on it (mm). */
+    record WallView(BigDecimal widthMm, BigDecimal heightMm, BigDecimal layoutXMm, BigDecimal layoutYMm) {
+    }
+
+    /** Sizes a project may give a rectangular Zone (mm). */
+    record ZoneLimits(BigDecimal minWidthMm, BigDecimal maxWidthMm, BigDecimal minHeightMm, BigDecimal maxHeightMm) {
+    }
+
+    /** @param wall null only for a design that is not {@link DesignReference#selectable()} */
+    record LayoutView(long layoutId, String label, BigDecimal widthMm, BigDecimal heightMm, WallView wall,
+                      List<ZoneView> zones) {
         public LayoutView {
             zones = List.copyOf(zones);
         }
     }
 
-    /** A business Zone with its validated boundary polygon (mm, CCW, origin bottom-left). */
+    /**
+     * A business Zone with its validated boundary polygon (mm, CCW, origin bottom-left).
+     *
+     * @param limits null means the Zone cannot be resized
+     */
     record ZoneView(long zoneId, String label, int faceIndex, BigDecimal areaMm2, List<double[]> polygon,
-                    List<PlacementView> placements) {
+                    ZoneLimits limits, List<PlacementView> placements) {
         public ZoneView {
             polygon = List.copyOf(polygon);
             placements = List.copyOf(placements);
         }
     }
 
+    /** @param offeredColours further SKUs a project may choose for a wall panel; the placed SKU is always available */
     record PlacementView(long placementId, String skuId, String classification, BigDecimal xMm, BigDecimal yMm,
-                         String notes) {
+                         String notes, List<String> offeredColours) {
+        public PlacementView {
+            offeredColours = List.copyOf(offeredColours);
+        }
     }
 }

@@ -49,6 +49,10 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | POST | `/designs/{id}/reference-bom/validate` | Dry-run the BOM rules and return totals |
 | PUT | `/designs/{id}/reference-bom` | Save the Reference BOM; 422 if invalid |
 | POST | `/designs/{id}/publish` / `unpublish` | Publish a draft, withdraw a design, or offer a withdrawn design again unchanged (same publication reference) |
+| PUT | `/designs/{id}/facts` | State `{wallPurpose, room, lightingType}` (full replacement; null = not stated) |
+| PUT | `/designs/{id}/layouts/{layoutId}/wall` | State the wall the layout was drawn for: `{wallWidthMm, wallHeightMm, xMm, yMm}` |
+| PUT | `/designs/{id}/zones/{zoneId}/limits` | Sizes a project may give a rectangular zone: `{minWidthMm, maxWidthMm, minHeightMm, maxHeightMm}` |
+| PUT | `/designs/{id}/placements/{placementId}/colours` | Further linked colours offered for a wall panel: `{skuIds}` |
 | POST | `/designs/{id}/copy` | Copy a published or withdrawn design as a new draft (`{name}` optional) |
 
 ## Design Library — `/api/design/library/published` (DESIGNER, CONSULTANT)
