@@ -1,5 +1,6 @@
 package com.perfeccity.wallcraft.product.internal.attributes;
 
+import com.perfeccity.wallcraft.product.api.OptionLighting;
 import com.perfeccity.wallcraft.product.api.ProductClearance;
 import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
@@ -26,7 +27,8 @@ public record SkuAttributes(
         Map<String, String> technicalSpecifications,
         ProductRole primaryRole,
         String colourOfSkuId,
-        ProductClearance clearance) {
+        ProductClearance clearance,
+        OptionLighting optionLighting) {
 
     public SkuAttributes {
         permittedClassifications = permittedClassifications == null ? Set.of() : Set.copyOf(permittedClassifications);

@@ -35,7 +35,11 @@ export interface ProductSpecification {
   colourOfSkuId: string | null;
   /** Null means not recorded, which is never a pass. */
   clearance: ProductClearance | null;
+  /** Admin's statement about an OPTION product; null means not recorded. */
+  optionLighting: OptionLighting | null;
 }
+
+export type OptionLighting = 'NOT_A_LIGHT' | 'PROFILE' | 'COVE';
 
 export type ProductRole = 'PANEL' | 'SUPPORTING_PRODUCT';
 
@@ -101,6 +105,20 @@ export interface WallView {
   layoutYMm: number;
 }
 
+/** Furniture or a decor light: bottom-left corner of the product from the bottom-left corner of the wall. */
+export interface WallItem {
+  wallItemId: number;
+  skuId: string;
+  xMm: number;
+  yMm: number;
+  required: boolean;
+  notes: string | null;
+}
+
+export interface DesignWallItem extends WallItem {
+  clearOfFittings: boolean;
+}
+
 export interface ZoneLimits {
   minWidthMm: number;
   maxWidthMm: number;
@@ -148,6 +166,7 @@ export interface LayoutDetail {
   geometryProcessedAt: string | null;
   wall: WallView | null;
   zones: ZoneDetail[];
+  wallItems: DesignWallItem[];
 }
 
 export interface BomLine {
@@ -224,6 +243,7 @@ export interface PublishedDesignDetail {
       widthMm: number;
       heightMm: number;
       wall: WallView | null;
+      wallItems: WallItem[];
       zones: {
         zoneId: number;
         label: string;
@@ -310,6 +330,7 @@ export interface ProjectLayout {
   actualWidthMm: number | null;
   actualHeightMm: number | null;
   zones: ProjectZone[];
+  wallItems: WallItem[];
 }
 
 export interface ProjectBomLine {

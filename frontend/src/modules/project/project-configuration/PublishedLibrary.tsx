@@ -74,6 +74,7 @@ export function PublishedLibrary() {
                   zones={l.zones.map((z) => ({ id: z.zoneId, label: z.label, polygon: z.polygon }))}
                   markers={l.zones.flatMap((z) => z.placements.map((p) => ({ id: p.placementId, zoneId: z.zoneId, label: p.skuId, x: Number(p.xMm), y: Number(p.yMm) })))} />
                 <p className="muted">{l.zones.map((z) => `${z.label}: ${fmtArea(z.areaMm2)}`).join(' · ')}</p>
+                {l.wallItems.length > 0 && <p>On the wall: {l.wallItems.map((i) => `${i.skuId} (${i.required ? 'required' : 'optional'})`).join(', ')}</p>}
               </div>
             ))}
             <h3>Reference BOM</h3>

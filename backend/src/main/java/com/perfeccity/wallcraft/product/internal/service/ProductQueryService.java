@@ -72,6 +72,7 @@ public class ProductQueryService implements ProductQueryApi {
                 s.getHeightMm(), s.getThicknessMm(), s.getCoverageSqm(), s.getUnitOfMeasure(), s.getFinishCode(),
                 s.getColourName(), s.getColourHex(), s.getMaterial(), s.isInstallationProduct(),
                 s.getPermittedClassifications(),
-                s.getTechnicalSpecifications(), s.getPrimaryRole(), s.getColourOfSkuId(), s.getClearance());
+                s.getTechnicalSpecifications(), s.getPrimaryRole(), s.getColourOfSkuId(), s.getClearance(),
+                s.getOptionLighting());
     }
 }

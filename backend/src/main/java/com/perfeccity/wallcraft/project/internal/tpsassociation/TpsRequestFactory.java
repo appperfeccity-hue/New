@@ -6,6 +6,7 @@ import com.perfeccity.wallcraft.project.internal.adaptations.SiteAdaptation;
 import com.perfeccity.wallcraft.project.internal.configuration.ProjectConfiguration;
 import com.perfeccity.wallcraft.project.internal.dimensions.ProjectLayout;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectPlacement;
+import com.perfeccity.wallcraft.project.internal.placement.ProjectWallItem;
 import com.perfeccity.wallcraft.project.internal.source.ProjectZone;
 import com.perfeccity.wallcraft.tps.api.TpsGenerationRequest;
 
@@ -24,11 +25,15 @@ import java.util.stream.Stream;
  */
 public final class TpsRequestFactory {
 
+    private static final String ON_WALL = "On wall";
+    private static final String ON_WALL_POSITION = "Position: item's bottom-left corner from the wall's bottom-left corner.";
+
     private TpsRequestFactory() {
     }
 
     public static TpsGenerationRequest build(ProjectConfiguration p, List<ProjectLayout> layouts, List<ProjectZone> zones,
-                                             List<ProjectPlacement> placements, List<SiteAdaptation> adaptations,
+                                             List<ProjectPlacement> placements, List<ProjectWallItem> wallItems,
+                                             List<SiteAdaptation> adaptations,
                                              List<ActualBomLine> lines, Map<String, ProductSpecification> specs) {
         Map<Long, String> layoutLabel = layouts.stream()
                 .collect(Collectors.toMap(ProjectLayout::getSourceLayoutId, ProjectLayout::getLabel));
@@ -42,12 +47,20 @@ public final class TpsRequestFactory {
                                 z.getPolygon().stream().map(pt -> new double[]{pt.get(0), pt.get(1)}).toList()))
                         .toList())).toList();
 
-        List<TpsGenerationRequest.PlacementSpec> placementSpecs = placements.stream().map(pl -> {
+        Stream<TpsGenerationRequest.PlacementSpec> inZones = placements.stream().map(pl -> {
             ProductSpecification s = specs.get(pl.getSkuId());
             return new TpsGenerationRequest.PlacementSpec(layoutLabel.get(pl.getSourceLayoutId()),
                     zoneLabel.get(pl.getSourceZoneId()), pl.getSkuId(), s == null ? null : s.name(),
                     pl.getClassification(), s == null ? null : finish(s), pl.getXMm(), pl.getYMm(), pl.getNotes());
-        }).toList();
+        });
+        // Furniture and decor lights belong to the wall, not to a Zone (BR-30).
+        Stream<TpsGenerationRequest.PlacementSpec> onWall = wallItems.stream().map(i -> {
+            ProductSpecification s = specs.get(i.getSkuId());
+            return new TpsGenerationRequest.PlacementSpec(layoutLabel.get(i.getSourceLayoutId()), ON_WALL, i.getSkuId(),
+                    s == null ? null : s.name(), "ADD_ON", s == null ? null : finish(s), i.getXMm(), i.getYMm(),
+                    ON_WALL_POSITION + (i.getNotes() == null || i.getNotes().isBlank() ? "" : " " + i.getNotes()));
+        });
+        List<TpsGenerationRequest.PlacementSpec> placementSpecs = Stream.concat(inZones, onWall).toList();
 
         List<TpsGenerationRequest.BomLineSpec> bom = lines.stream().map(l -> {
             ProductSpecification s = specs.get(l.getSkuId());
@@ -62,8 +75,9 @@ public final class TpsRequestFactory {
                         + layoutLabel.get(a.getSourceLayoutId()) + ")") + ": " + a.getDescription())
                 .toList();
 
-        List<TpsGenerationRequest.ProductSpec> products = Stream.concat(
-                        lines.stream().map(ActualBomLine::getSkuId), placements.stream().map(ProjectPlacement::getSkuId))
+        List<TpsGenerationRequest.ProductSpec> products = Stream.of(
+                        lines.stream().map(ActualBomLine::getSkuId), placements.stream().map(ProjectPlacement::getSkuId),
+                        wallItems.stream().map(ProjectWallItem::getSkuId)).flatMap(Function.identity())
                 .distinct().sorted().map(specs::get).filter(Objects::nonNull)
                 .map(s -> new TpsGenerationRequest.ProductSpec(s.skuId(), s.name(), dimensions(s), s.material(), finish(s),
                         s.technicalSpecifications().get("INSTALLATION_METHOD"),

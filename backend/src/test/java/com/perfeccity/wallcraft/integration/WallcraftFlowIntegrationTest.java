@@ -277,7 +277,7 @@ class WallcraftFlowIntegrationTest {
         ok(put("/api/design/designs/" + designId + "/reference-bom"), "designer", Map.of("lines", List.of(
                 bomLine(1, layoutId, z1, PRIMARY, "PRIMARY", 24, "PCS", null),
                 bomLine(2, layoutId, z1, OPTION, "OPTION", 2, "PCS", 1),
-                bomLine(3, layoutId, z1, ADD_ON, "ADD_ON", 1, "PCS", 1),
+                bomLine(3, layoutId, null, ADD_ON, "ADD_ON", 1, "PCS", 1),
                 bomLine(4, layoutId, null, ADHESIVE, null, 6, "TUBE", null))));
 
         // OD-Q33 level B: Zones Z2 (OPTION only) and Z3 (empty) have no Primary SKU, so publication is blocked.

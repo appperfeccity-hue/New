@@ -114,6 +114,27 @@ class DesignController {
         return query.detail(designId);
     }
 
+    @PostMapping("/designs/{designId}/layouts/{layoutId}/wall-items")
+    @ResponseStatus(HttpStatus.CREATED)
+    DesignViews.DesignDetail addWallItem(@PathVariable String designId, @PathVariable long layoutId,
+                                         @RequestBody DesignCommands.WallItemCommand r) {
+        service.addWallItem(designId, layoutId, r);
+        return query.detail(designId);
+    }
+
+    @PutMapping("/designs/{designId}/wall-items/{wallItemId}")
+    DesignViews.DesignDetail updateWallItem(@PathVariable String designId, @PathVariable long wallItemId,
+                                            @RequestBody DesignCommands.WallItemCommand r) {
+        service.updateWallItem(designId, wallItemId, r);
+        return query.detail(designId);
+    }
+
+    @DeleteMapping("/designs/{designId}/wall-items/{wallItemId}")
+    DesignViews.DesignDetail deleteWallItem(@PathVariable String designId, @PathVariable long wallItemId) {
+        service.deleteWallItem(designId, wallItemId);
+        return query.detail(designId);
+    }
+
     @PutMapping("/designs/{designId}/zones/{zoneId}/limits")
     DesignViews.DesignDetail limits(@PathVariable String designId, @PathVariable long zoneId,
                                     @RequestBody DesignCommands.LimitZone r) {

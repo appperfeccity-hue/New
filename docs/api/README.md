@@ -27,7 +27,7 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | GET | `/skus` | List all SKUs |
 | GET | `/skus/{skuId}` | SKU detail |
 | POST | `/skus` | Create a SKU. The ID is generated from family, category, profile and variant. |
-| PUT | `/skus/{skuId}` | Update attributes (full replacement, including `primaryRole`, `colourOfSkuId` and `clearance`). Identity changes return 422; a role or PRIMARY change on a locked SKU returns 409 `PRODUCT_ROLE_LOCKED`. |
+| PUT | `/skus/{skuId}` | Update attributes (full replacement, including `primaryRole`, `colourOfSkuId`, `clearance` and `optionLighting`). Identity changes return 422; a role or PRIMARY change on a locked SKU returns 409 `PRODUCT_ROLE_LOCKED`. |
 | PUT | `/skus/{skuId}/status` | Set status: `ACTIVE`, `INACTIVE` or `RETIRED` |
 | DELETE | `/skus/{skuId}` | Retire the SKU (soft delete; the ID is never reused) |
 | GET | `/skus/{skuId}/variants` | Active SKUs that Admin linked as colours of the same product |
@@ -51,6 +51,8 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | POST | `/designs/{id}/publish` / `unpublish` | Publish a draft, withdraw a design, or offer a withdrawn design again unchanged (same publication reference) |
 | PUT | `/designs/{id}/facts` | State `{wallPurpose, room, lightingType}` (full replacement; null = not stated) |
 | PUT | `/designs/{id}/layouts/{layoutId}/wall` | State the wall the layout was drawn for: `{wallWidthMm, wallHeightMm, xMm, yMm}` |
+| POST | `/designs/{id}/layouts/{layoutId}/wall-items` | Place furniture or a decor light on the wall: `{skuId, xMm, yMm, required, clearOfFittings, notes}` |
+| PUT/DELETE | `/designs/{id}/wall-items/{wallItemId}` | Change or remove a wall item |
 | PUT | `/designs/{id}/zones/{zoneId}/limits` | Sizes a project may give a rectangular zone: `{minWidthMm, maxWidthMm, minHeightMm, maxHeightMm}` |
 | PUT | `/designs/{id}/placements/{placementId}/colours` | Further linked colours offered for a wall panel: `{skuIds}` |
 | POST | `/designs/{id}/copy` | Copy a published or withdrawn design as a new draft (`{name}` optional) |

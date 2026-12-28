@@ -94,6 +94,19 @@ export function ConsultantCanvas() {
       )}
       <ProjectLayoutPanel key={layout.sourceLayoutId} base={base} layout={layout} editable={editable} colours={colours} act={act} />
 
+      {layout.wallItems.length > 0 && (
+        <Card title={`Furniture and decor lights on the wall of layout ${layout.label}`}>
+          <table className="table compact">
+            <thead><tr><th>SKU</th><th>From left (mm)</th><th>From floor (mm)</th><th>Mark</th><th>Notes</th></tr></thead>
+            <tbody>{layout.wallItems.map((i) => (
+              <tr key={i.wallItemId}><td>{i.skuId}</td><td>{Number(i.xMm)}</td><td>{Number(i.yMm)}</td>
+                <td>{i.required ? 'Required' : 'Optional'}</td><td>{i.notes}</td></tr>
+            ))}</tbody>
+          </table>
+          <p className="muted">Placed by the Designer. Positions cannot be changed in a project.</p>
+        </Card>
+      )}
+
       <Card title="Site adaptations">
         <table className="table compact">
           <thead><tr><th>Layout</th><th>Category</th><th>Description</th><th>Recorded</th>{editable && <th />}</tr></thead>

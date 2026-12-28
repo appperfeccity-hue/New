@@ -8,10 +8,12 @@ import com.perfeccity.wallcraft.design.internal.persistence.DesignTemplateReposi
 import com.perfeccity.wallcraft.design.internal.persistence.LayoutRepository;
 import com.perfeccity.wallcraft.design.internal.persistence.PlacementRepository;
 import com.perfeccity.wallcraft.design.internal.persistence.ReferenceBomLineRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.WallItemRepository;
 import com.perfeccity.wallcraft.design.internal.persistence.ZoneRepository;
 import com.perfeccity.wallcraft.design.internal.placement.Placement;
 import com.perfeccity.wallcraft.design.internal.template.DesignStatus;
 import com.perfeccity.wallcraft.design.internal.template.DesignTemplate;
+import com.perfeccity.wallcraft.design.internal.wallitem.WallItem;
 import com.perfeccity.wallcraft.design.internal.zone.Zone;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,16 +36,18 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
     private final ZoneRepository zones;
     private final PlacementRepository placements;
     private final ReferenceBomLineRepository bomLines;
+    private final WallItemRepository wallItems;
     private final DesignService designService;
 
     public DesignQueryService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
                               PlacementRepository placements, ReferenceBomLineRepository bomLines,
-                              DesignService designService) {
+                              WallItemRepository wallItems, DesignService designService) {
         this.designs = designs;
         this.layouts = layouts;
         this.zones = zones;
         this.placements = placements;
         this.bomLines = bomLines;
+        this.wallItems = wallItems;
         this.designService = designService;
     }
 
@@ -67,7 +71,9 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
                                     limits(z), s.placementsOf(z).stream().map(p -> new PlacementView(p.getPlacementId(),
                                             p.getSkuId(), p.getClassification(), p.getXMm(), p.getYMm(), p.getNotes(),
                                             List.copyOf(p.getOfferedColours())))
-                                            .toList())).toList())).toList();
+                                            .toList())).toList(),
+                            s.itemsOf(l).stream().map(i -> new WallItemView(i.getWallItemId(), i.getSkuId(), i.getXMm(),
+                                    i.getYMm(), i.isRequired(), i.getNotes())).toList())).toList();
                     return new PublishedDesign(reference(d), d.getDescription(), views);
                 });
     }
@@ -118,7 +124,9 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
                 s.zonesOf(l).stream().map(z -> new DesignViews.ZoneDetail(z.getZoneId(), z.getLabel(), z.getFaceIndex(),
                         z.getAreaMm2(), z.getCentroidX(), z.getCentroidY(), z.getPolygon(), z.getAdjacentFaces(),
                         z.rectangular(), z.drawnWidthMm(), z.drawnHeightMm(), limits(z),
-                        s.placementsOf(z).stream().map(DesignQueryService::placement).toList())).toList())).toList();
+                        s.placementsOf(z).stream().map(DesignQueryService::placement).toList())).toList(),
+                s.itemsOf(l).stream().map(i -> new DesignViews.WallItemDetail(i.getWallItemId(), i.getSkuId(), i.getXMm(),
+                        i.getYMm(), i.isRequired(), i.isClearOfFittings(), i.getNotes())).toList())).toList();
         List<DesignViews.BomLine> lines = bomLines.findByDesignIdOrderByLineNo(designId).stream()
                 .map(l -> new DesignViews.BomLine(l.getLineNo(), l.getLayoutId(), l.getZoneId(), l.getSkuId(),
                         l.getClassification(), l.getQuantity(), l.getUnit(), l.getPrimaryAnchorLineNo(), l.getNotes()))
@@ -153,7 +161,12 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
                 : null;
     }
 
-    private record Structure(List<Layout> layouts, Map<Long, List<Zone>> zones, Map<Long, List<Placement>> placements) {
+    private record Structure(List<Layout> layouts, Map<Long, List<Zone>> zones, Map<Long, List<Placement>> placements,
+                             Map<Long, List<WallItem>> wallItems) {
+        List<WallItem> itemsOf(Layout l) {
+            return wallItems.getOrDefault(l.getLayoutId(), List.of());
+        }
+
         List<Zone> zonesOf(Layout l) {
             return zones.getOrDefault(l.getLayoutId(), List.of());
         }
@@ -168,6 +181,8 @@ public class DesignQueryService implements PublishedDesignApi, ReferenceBomApi {
         List<Zone> zs = zones.findByLayoutIdInOrderByLayoutIdAscFaceIndexAsc(ls.stream().map(Layout::getLayoutId).toList());
         List<Placement> ps = placements.findByZoneIdInOrderByPlacementId(zs.stream().map(Zone::getZoneId).toList());
         return new Structure(ls, zs.stream().collect(Collectors.groupingBy(Zone::getLayoutId)),
-                ps.stream().collect(Collectors.groupingBy(Placement::getZoneId)));
+                ps.stream().collect(Collectors.groupingBy(Placement::getZoneId)),
+                wallItems.findByLayoutIdInOrderByWallItemId(ls.stream().map(Layout::getLayoutId).toList()).stream()
+                        .collect(Collectors.groupingBy(WallItem::getLayoutId)));
     }
 }

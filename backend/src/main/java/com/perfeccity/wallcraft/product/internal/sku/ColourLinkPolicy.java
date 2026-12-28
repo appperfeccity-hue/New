@@ -34,6 +34,8 @@ public final class ColourLinkPolicy {
                 || a.primaryRole() == other.getPrimaryRole(), d);
         differ("clearance", a.clearance() == null || other.getClearance() == null
                 || same(a.clearance(), other.getClearance()), d);
+        differ("lighting", a.optionLighting() == null || other.getOptionLighting() == null
+                || a.optionLighting() == other.getOptionLighting(), d);
         List<String> out = new ArrayList<>();
         if (!d.isEmpty()) {
             out.add("It is not the same product as " + other.getSkuId() + ": different " + String.join(", ", d));

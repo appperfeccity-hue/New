@@ -12,6 +12,7 @@ import com.perfeccity.wallcraft.design.internal.persistence.DesignTemplateReposi
 import com.perfeccity.wallcraft.design.internal.persistence.LayoutRepository;
 import com.perfeccity.wallcraft.design.internal.persistence.PlacementRepository;
 import com.perfeccity.wallcraft.design.internal.persistence.ReferenceBomLineRepository;
+import com.perfeccity.wallcraft.design.internal.persistence.WallItemRepository;
 import com.perfeccity.wallcraft.design.internal.persistence.ZoneRepository;
 import com.perfeccity.wallcraft.design.internal.placement.Placement;
 import com.perfeccity.wallcraft.design.internal.placement.PlacementRules;
@@ -22,11 +23,15 @@ import com.perfeccity.wallcraft.design.internal.referencebom.ReferenceBomValidat
 import com.perfeccity.wallcraft.design.internal.skuassociation.SkuAssociationValidator;
 import com.perfeccity.wallcraft.design.internal.template.DesignStatus;
 import com.perfeccity.wallcraft.design.internal.template.DesignTemplate;
+import com.perfeccity.wallcraft.design.internal.template.LightingType;
 import com.perfeccity.wallcraft.design.internal.template.WallType;
+import com.perfeccity.wallcraft.design.internal.wallitem.WallItem;
+import com.perfeccity.wallcraft.design.internal.wallitem.WallItemRules;
 import com.perfeccity.wallcraft.design.internal.zone.Zone;
 import com.perfeccity.wallcraft.design.internal.zone.ZoneAssociation;
 import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi;
 import com.perfeccity.wallcraft.infrastructure.api.ObjectStorageApi.StorageOwner;
+import com.perfeccity.wallcraft.product.api.OptionLighting;
 import com.perfeccity.wallcraft.product.api.ProductRole;
 import com.perfeccity.wallcraft.product.api.ProductRoleLockApi;
 import com.perfeccity.wallcraft.product.api.ProductSpecification;
@@ -48,6 +53,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Design Truth business rules (Designer authority). */
 @Service
@@ -55,6 +61,7 @@ import java.util.stream.Collectors;
 public class DesignService {
 
     private static final String PRIMARY = "PRIMARY";
+    private static final String OPTION = "OPTION";
     private static final String ADD_ON = "ADD_ON";
     private static final int NAME_MAX = 200;
     private static final String COPY_SUFFIX = " (copy)";
@@ -66,6 +73,7 @@ public class DesignService {
     private final ZoneRepository zones;
     private final PlacementRepository placements;
     private final ReferenceBomLineRepository bomLines;
+    private final WallItemRepository wallItems;
     private final GeometryEngine engine;
     private final DxfParser dxfParser;
     private final ObjectStorageApi storage;
@@ -75,7 +83,8 @@ public class DesignService {
     private final EntityManager em;
 
     public DesignService(DesignTemplateRepository designs, LayoutRepository layouts, ZoneRepository zones,
-                         PlacementRepository placements, ReferenceBomLineRepository bomLines, GeometryEngine engine,
+                         PlacementRepository placements, ReferenceBomLineRepository bomLines,
+                         WallItemRepository wallItems, GeometryEngine engine,
                          DxfParser dxfParser, ObjectStorageApi storage, SkuAssociationValidator skuValidator,
                          ReferenceBomValidation bomValidation, ProductRoleLockApi roleLocks, EntityManager em) {
         this.designs = designs;
@@ -83,6 +92,7 @@ public class DesignService {
         this.zones = zones;
         this.placements = placements;
         this.bomLines = bomLines;
+        this.wallItems = wallItems;
         this.engine = engine;
         this.dxfParser = dxfParser;
         this.storage = storage;
@@ -160,6 +170,9 @@ public class DesignService {
             created.offerColours(p.getOfferedColours());
             placements.save(created);
         }
+        for (WallItem i : wallItems.findByLayoutIdInOrderByWallItemId(layoutIds.keySet())) {
+            wallItems.save(i.copyFor(layoutIds.get(i.getLayoutId())));
+        }
         for (ReferenceBomLine l : bomLines.findByDesignIdOrderByLineNo(designId)) {
             bomLines.save(new ReferenceBomLine(newId, l.getLineNo(),
                     l.getLayoutId() == null ? null : layoutIds.get(l.getLayoutId()),
@@ -192,6 +205,9 @@ public class DesignService {
 
     public DesignTemplate describe(String designId, DesignCommands.DescribeDesign c) {
         DesignTemplate design = editable(designId);
+        if (design.getLightingType() != c.lightingType()) {
+            recheckWallItems(design);
+        }
         design.describe(c.wallPurpose(), c.room(), c.lightingType());
         return design;
     }
@@ -231,6 +247,139 @@ public class DesignService {
         placement.offerColours(c.skuIds());
         design.touch();
         return placement;
+    }
+
+    // ------------------------------------------------------------------ furniture and decor lights on the wall (step 3B)
+
+    public WallItem addWallItem(String designId, long layoutId, DesignCommands.WallItemCommand c) {
+        DesignTemplate design = editable(designId);
+        Layout layout = layout(design, layoutId);
+        validateWallItem(layout, c, null);
+        design.touch();
+        return wallItems.save(new WallItem(layoutId, c.skuId(), c.xMm(), c.yMm(), c.required(), c.clearOfFittings(),
+                c.notes()));
+    }
+
+    public WallItem updateWallItem(String designId, long wallItemId, DesignCommands.WallItemCommand c) {
+        DesignTemplate design = editable(designId);
+        WallItem item = wallItem(design, wallItemId);
+        validateWallItem(layout(design, item.getLayoutId()), c, wallItemId);
+        item.update(c.skuId(), c.xMm(), c.yMm(), c.required(), c.clearOfFittings(), c.notes());
+        design.touch();
+        return item;
+    }
+
+    public void deleteWallItem(String designId, long wallItemId) {
+        DesignTemplate design = editable(designId);
+        wallItems.delete(wallItem(design, wallItemId));
+        design.touch();
+    }
+
+    private void validateWallItem(Layout layout, DesignCommands.WallItemCommand c, Long replacing) {
+        List<String> v = new ArrayList<>();
+        if (!layout.onWall()) {
+            v.add("State the wall of layout " + layout.getLabel() + " before placing furniture on it");
+        }
+        if (c.required() == null) {
+            v.add("Mark the item as required or optional");
+        }
+        if (c.xMm() == null || c.yMm() == null) {
+            v.add("Give the item's position on the wall");
+        }
+        List<WallItem> others = wallItems.findByLayoutIdInOrderByWallItemId(List.of(layout.getLayoutId())).stream()
+                .filter(i -> !i.getWallItemId().equals(replacing)).toList();
+        Set<String> ids = others.stream().map(WallItem::getSkuId).collect(Collectors.toCollection(HashSet::new));
+        ids.add(Objects.requireNonNullElse(c.skuId(), ""));
+        Map<String, ProductSpecification> specs = skuValidator.load(ids);
+        skuValidator.check("Wall item", c.skuId(), ADD_ON, specs, v);
+        checkSize(c.skuId(), specs, v);
+        if (v.isEmpty()) {
+            List<WallItemRules.Item> items = new ArrayList<>(sized(others, specs));
+            items.add(item(c.skuId(), c.xMm(), c.yMm(), specs));
+            v.addAll(WallItemRules.check(layout.getLabel(), layout.getWallWidthMm(), layout.getWallHeightMm(), items));
+        }
+        if (!v.isEmpty()) {
+            throw DesignProblem.rejected("WALL_ITEM_INVALID", "The item was not placed on the wall", v);
+        }
+    }
+
+    private static void checkSize(String skuId, Map<String, ProductSpecification> specs, List<String> v) {
+        ProductSpecification s = specs.get(skuId);
+        if (s != null && (s.widthMm() == null || s.heightMm() == null)) {
+            v.add("Wall item: " + skuId + " has no width or height recorded, so it cannot be checked; Admin must enter it");
+        }
+    }
+
+    /** Items whose product has a recorded size; one without a size is reported by {@link #checkSize}. */
+    private static List<WallItemRules.Item> sized(List<WallItem> items, Map<String, ProductSpecification> specs) {
+        return items.stream().filter(i -> {
+            ProductSpecification s = specs.get(i.getSkuId());
+            return s != null && s.widthMm() != null && s.heightMm() != null;
+        }).map(i -> item(i.getSkuId(), i.getXMm(), i.getYMm(), specs)).toList();
+    }
+
+    private static WallItemRules.Item item(String skuId, BigDecimal x, BigDecimal y,
+                                           Map<String, ProductSpecification> specs) {
+        ProductSpecification s = specs.get(skuId);
+        return new WallItemRules.Item(skuId, x, y, s.widthMm(), s.heightMm(), s.clearance());
+    }
+
+    /** Lights or trims changed: every "does not block lights or trims" check must be made again. */
+    private void recheckWallItems(DesignTemplate design) {
+        wallItemsOf(design).forEach(WallItem::recheckFittings);
+    }
+
+    private List<WallItem> wallItemsOf(DesignTemplate design) {
+        return wallItems.findByLayoutIdInOrderByWallItemId(layouts.findByDesignIdOrderByPosition(design.getDesignId())
+                .stream().map(Layout::getLayoutId).toList());
+    }
+
+    /** What the wall items and the lighting products still need before publication. */
+    private List<String> wallAndLightingBlockers(DesignTemplate design, List<Layout> designLayouts,
+                                                 List<WallItem> items, List<Placement> designPlacements,
+                                                 List<ReferenceBomLine> lines, Map<String, ProductSpecification> specs) {
+        List<String> v = new ArrayList<>();
+        designPlacements.stream().filter(p -> ADD_ON.equals(p.getClassification())).map(Placement::getSkuId).distinct()
+                .forEach(id -> v.add("Add-on " + id + " is placed in a Zone; place it on the wall instead (BR-30)"));
+        lines.stream().filter(l -> ADD_ON.equals(l.getClassification()) && l.getZoneId() != null)
+                .forEach(l -> v.add("Reference BOM line " + l.getLineNo() + ": add-on " + l.getSkuId()
+                        + " belongs to the wall, so the line must not name a Zone (BR-30)"));
+
+        // Lighting: every OPTION product states what it is, and a light must be of the design's one lighting type.
+        Set<String> options = new TreeSet<>();
+        designPlacements.stream().filter(p -> OPTION.equals(p.getClassification())).forEach(p -> options.add(p.getSkuId()));
+        lines.stream().filter(l -> OPTION.equals(l.getClassification())).forEach(l -> options.add(l.getSkuId()));
+        for (String id : options) {
+            ProductSpecification s = specs.get(id);
+            if (s != null && s.optionLighting() == null) {
+                v.add("OPTION product " + id + " does not state whether it is part of a Profile or Cove light; Admin must "
+                        + "record it");
+            } else if (s != null && s.optionLighting() != OptionLighting.NOT_A_LIGHT && design.getLightingType() != null
+                    && !s.optionLighting().name().equals(design.getLightingType().name())) {
+                v.add("The design states lighting type " + design.getLightingType() + ", but " + id + " is a "
+                        + s.optionLighting() + " light");
+            }
+        }
+
+        boolean fittings = (design.getLightingType() != null && design.getLightingType() != LightingType.NONE)
+                || Stream.concat(designPlacements.stream().map(Placement::getSkuId),
+                        lines.stream().map(ReferenceBomLine::getSkuId))
+                .anyMatch(id -> role(specs, id) == ProductRole.SUPPORTING_PRODUCT);
+        for (Layout l : designLayouts) {
+            List<WallItem> own = items.stream().filter(i -> i.getLayoutId().equals(l.getLayoutId())).toList();
+            for (WallItem i : own) {
+                skuValidator.check("Wall item", i.getSkuId(), ADD_ON, specs, v);
+                checkSize(i.getSkuId(), specs, v);
+                if (fittings && !i.isClearOfFittings()) {
+                    v.add("Wall item " + i.getSkuId() + ": confirm that it does not block the installation, access or use "
+                            + "of lights and trims");
+                }
+            }
+            if (l.onWall()) {
+                v.addAll(WallItemRules.check(l.getLabel(), l.getWallWidthMm(), l.getWallHeightMm(), sized(own, specs)));
+            }
+        }
+        return v;
     }
 
     // ------------------------------------------------------------------ layout & geometry
@@ -356,6 +505,7 @@ public class DesignService {
             throw DesignProblem.conflict("GEOMETRY_RESET_REQUIRED", "Layout " + layout.getLabel() + " has " + dependent
                     + " Placement(s) or Reference BOM line(s) that depend on its Zones; confirm the reset to continue");
         }
+        wallItems.findByLayoutIdInOrderByWallItemId(List.of(layout.getLayoutId())).forEach(WallItem::recheckFittings);
         bomLines.deleteAllForLayout(layout.getLayoutId());
         em.flush();
         zones.deleteAll(existing);
@@ -370,6 +520,7 @@ public class DesignService {
         Zone zone = zone(design, zoneId);
         Placement placement = new Placement(zone.getZoneId(), c.skuId(), c.classification(), c.xMm(), c.yMm(), c.notes());
         validatePlacement(design, placement, null);
+        recheckWallItems(design);
         design.touch();
         return placements.save(placement);
     }
@@ -380,6 +531,7 @@ public class DesignService {
         Placement candidate = new Placement(placement.getZoneId(), c.skuId(), c.classification(), c.xMm(), c.yMm(), c.notes());
         validatePlacement(design, candidate, placementId);
         placement.update(c.skuId(), c.classification(), c.xMm(), c.yMm(), c.notes());
+        recheckWallItems(design);
         design.touch();
         return placement;
     }
@@ -387,6 +539,7 @@ public class DesignService {
     public void deletePlacement(String designId, long placementId) {
         DesignTemplate design = editable(designId);
         placements.delete(placement(design, placementId));
+        recheckWallItems(design);
         design.touch();
     }
 
@@ -395,6 +548,8 @@ public class DesignService {
         var specs = skuValidator.load(Set.of(Objects.requireNonNullElse(candidate.getSkuId(), "")));
         if (candidate.getClassification() == null) {
             v.add("Placement classification is required");
+        } else if (ADD_ON.equals(candidate.getClassification())) {
+            v.add("Furniture and decor lights (ADD-ON) are placed on the wall, not in a Zone (BR-30)");
         } else {
             skuValidator.check("Placement", candidate.getSkuId(), candidate.getClassification(), specs, v);
         }
@@ -645,6 +800,8 @@ public class DesignService {
         Set<String> skuIds = new HashSet<>();
         designPlacements.forEach(p -> skuIds.add(p.getSkuId()));
         lines.forEach(l -> skuIds.add(l.getSkuId()));
+        List<WallItem> designItems = wallItemsOf(design);
+        designItems.forEach(i -> skuIds.add(i.getSkuId()));
         Map<String, ProductSpecification> specs = skuValidator.load(skuIds);
         for (Placement p : designPlacements) {
             skuValidator.check("Placement " + p.getPlacementId(), p.getSkuId(), p.getClassification(), specs, blockers);
@@ -655,6 +812,8 @@ public class DesignService {
         Set<String> addOns = new TreeSet<>();
         designPlacements.stream().filter(p -> ADD_ON.equals(p.getClassification())).forEach(p -> addOns.add(p.getSkuId()));
         lines.stream().filter(l -> ADD_ON.equals(l.getClassification())).forEach(l -> addOns.add(l.getSkuId()));
+        designItems.forEach(i -> addOns.add(i.getSkuId()));
+        blockers.addAll(wallAndLightingBlockers(design, designLayouts, designItems, designPlacements, lines, specs));
         for (String skuId : addOns) {
             ProductSpecification spec = specs.get(skuId);
             if (spec != null && spec.clearance() == null) {
@@ -724,6 +883,12 @@ public class DesignService {
         Placement p = placements.findById(placementId).orElseThrow(() -> DesignProblem.notFound("Placement " + placementId));
         zone(design, p.getZoneId());
         return p;
+    }
+
+    private WallItem wallItem(DesignTemplate design, long wallItemId) {
+        WallItem i = wallItems.findById(wallItemId).orElseThrow(() -> DesignProblem.notFound("Wall item " + wallItemId));
+        layout(design, i.getLayoutId());
+        return i;
     }
 
     private DxfDocument parseDxf(byte[] content) {

@@ -82,6 +82,7 @@ function missingFacts(p: ProductSpecification): string[] {
   const out: string[] = [];
   if (p.permittedClassifications.includes('PRIMARY') && !p.primaryRole) out.push('Product Role');
   if (p.permittedClassifications.includes('ADD_ON') && !p.clearance) out.push('Clearance');
+  if (p.permittedClassifications.includes('OPTION') && !p.optionLighting) out.push('Lighting');
   return out;
 }
 

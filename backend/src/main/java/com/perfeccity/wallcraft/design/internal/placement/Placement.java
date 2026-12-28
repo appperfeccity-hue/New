@@ -15,7 +15,7 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Product placement. Belongs to a Zone (BR-30) and references one SKU (BR-34). Not a geometric parent. */
+/** Placement of a panel, trim, connector or OPTION product. Belongs to one Zone (BR-30) and references one SKU (BR-34). Not a geometric parent. */
 @Entity
 @Table(name = "placement", schema = "design")
 public class Placement {

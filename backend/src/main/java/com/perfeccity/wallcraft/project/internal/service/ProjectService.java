@@ -16,10 +16,12 @@ import com.perfeccity.wallcraft.project.internal.persistence.ProjectConfiguratio
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectLayoutRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectPlacementRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectTpsDocumentRepository;
+import com.perfeccity.wallcraft.project.internal.persistence.ProjectWallItemRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.ProjectZoneRepository;
 import com.perfeccity.wallcraft.project.internal.persistence.SiteAdaptationRepository;
 import com.perfeccity.wallcraft.project.internal.placement.ActualPlacementRules;
 import com.perfeccity.wallcraft.project.internal.placement.ProjectPlacement;
+import com.perfeccity.wallcraft.project.internal.placement.ProjectWallItem;
 import com.perfeccity.wallcraft.project.internal.source.ProjectZone;
 import com.perfeccity.wallcraft.project.internal.source.SourceDesignResolver;
 import com.perfeccity.wallcraft.project.internal.tpsassociation.ProjectTpsDocument;
@@ -49,6 +51,7 @@ public class ProjectService {
     private final ProjectLayoutRepository layouts;
     private final ProjectZoneRepository zones;
     private final ProjectPlacementRepository placements;
+    private final ProjectWallItemRepository wallItems;
     private final SiteAdaptationRepository adaptations;
     private final ActualBomLineRepository bomLines;
     private final ProjectTpsDocumentRepository tpsDocuments;
@@ -59,6 +62,7 @@ public class ProjectService {
 
     public ProjectService(ProjectConfigurationRepository projects, ProjectLayoutRepository layouts,
                           ProjectZoneRepository zones, ProjectPlacementRepository placements,
+                          ProjectWallItemRepository wallItems,
                           SiteAdaptationRepository adaptations, ActualBomLineRepository bomLines,
                           ProjectTpsDocumentRepository tpsDocuments, SourceDesignResolver sourceDesigns,
                           ProductQueryApi products, ActualBomValidation bomValidation, TpsGenerationApi tps) {
@@ -66,6 +70,7 @@ public class ProjectService {
         this.layouts = layouts;
         this.zones = zones;
         this.placements = placements;
+        this.wallItems = wallItems;
         this.adaptations = adaptations;
         this.bomLines = bomLines;
         this.tpsDocuments = tpsDocuments;
@@ -99,6 +104,10 @@ public class ProjectService {
                 design.reference().name(), currentUser()));
         for (PublishedDesignApi.LayoutView l : design.layouts()) {
             layouts.save(new ProjectLayout(id, l.layoutId(), l.label(), l.widthMm(), l.heightMm()));
+            for (PublishedDesignApi.WallItemView i : l.wallItems()) {
+                wallItems.save(new ProjectWallItem(id, i.wallItemId(), l.layoutId(), i.skuId(), i.xMm(), i.yMm(),
+                        i.required(), i.notes()));
+            }
             for (PublishedDesignApi.ZoneView z : l.zones()) {
                 zones.save(new ProjectZone(id, l.layoutId(), z.zoneId(), z.label(), z.areaMm2(),
                         z.polygon().stream().map(p -> List.of(p[0], p[1])).toList()));
@@ -341,10 +350,12 @@ public class ProjectService {
         }
         List<ActualBomLine> lines = bomLines.findByConfigurationDesignIdOrderByLineNo(id);
         List<ProjectPlacement> projectPlacements = placements.findByConfigurationDesignIdOrderById(id);
-        Set<String> skuIds = Stream.concat(lines.stream().map(ActualBomLine::getSkuId),
-                projectPlacements.stream().map(ProjectPlacement::getSkuId)).collect(Collectors.toSet());
+        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(id);
+        Set<String> skuIds = Stream.of(lines.stream().map(ActualBomLine::getSkuId),
+                projectPlacements.stream().map(ProjectPlacement::getSkuId), items.stream().map(ProjectWallItem::getSkuId))
+                .flatMap(Function.identity()).collect(Collectors.toSet());
         var request = TpsRequestFactory.build(p, layouts.findByConfigurationDesignIdOrderByLabel(id),
-                zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id), projectPlacements,
+                zones.findByConfigurationDesignIdOrderBySourceLayoutIdAscLabelAsc(id), projectPlacements, items,
                 adaptations.findByConfigurationDesignIdOrderById(id), lines, products.getProducts(skuIds));
         TpsDocumentReference reference = tps.generate(request);
         tpsDocuments.save(new ProjectTpsDocument(reference.documentId(), id, p.getProtectionReference(), currentUser()));
@@ -378,6 +389,12 @@ public class ProjectService {
                 v.add("Placement SKU " + pl.getSkuId() + " has no Product Role; Admin must assign one");
             }
         });
+        List<ProjectWallItem> items = wallItems.findByConfigurationDesignIdOrderById(p.getConfigurationDesignId());
+        Map<String, ProductSpecification> itemSpecs = products.getProducts(items.stream().map(ProjectWallItem::getSkuId)
+                .collect(Collectors.toSet()));
+        items.stream().map(ProjectWallItem::getSkuId).distinct()
+                .filter(sku -> !itemSpecs.containsKey(sku) || !itemSpecs.get(sku).active())
+                .forEach(sku -> v.add("Wall item SKU " + sku + " is not an active product"));
         if (!v.isEmpty()) {
             throw ProjectProblem.rejected(code, message, v);
         }

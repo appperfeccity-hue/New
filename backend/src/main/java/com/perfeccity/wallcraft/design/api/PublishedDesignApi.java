@@ -21,14 +21,24 @@ public interface PublishedDesignApi {
     record WallView(BigDecimal widthMm, BigDecimal heightMm, BigDecimal layoutXMm, BigDecimal layoutYMm) {
     }
 
+    /**
+     * Furniture or a decor light on the wall, outside zones (BR-30). The position is the product's bottom-left corner,
+     * measured from the bottom-left corner of the wall. Its size is Product Truth.
+     *
+     * @param required false when the Consultant may leave it out; nobody may move it in a project
+     */
+    record WallItemView(long wallItemId, String skuId, BigDecimal xMm, BigDecimal yMm, boolean required, String notes) {
+    }
+
     /** Sizes a project may give a rectangular Zone (mm). */
     record ZoneLimits(BigDecimal minWidthMm, BigDecimal maxWidthMm, BigDecimal minHeightMm, BigDecimal maxHeightMm) {
     }
 
     /** @param wall null only for a design that is not {@link DesignReference#selectable()} */
     record LayoutView(long layoutId, String label, BigDecimal widthMm, BigDecimal heightMm, WallView wall,
-                      List<ZoneView> zones) {
+                      List<ZoneView> zones, List<WallItemView> wallItems) {
         public LayoutView {
+            wallItems = List.copyOf(wallItems);
             zones = List.copyOf(zones);
         }
     }
