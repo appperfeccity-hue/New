@@ -55,7 +55,10 @@ public class ActualBomValidation {
                     .map(p -> BomCalculationRequest.Classification.valueOf(p.name())).collect(Collectors.toSet());
             return new BomCalculationRequest.Line(String.valueOf(l.lineNo()), l.skuId(),
                     l.classification() == null ? null : BomCalculationRequest.Classification.valueOf(l.classification()),
-                    spec != null && spec.installationProduct(), permitted, l.quantity(), l.unit(), l.layoutLabel(),
+                    spec != null && spec.installationProduct(), permitted,
+                    spec == null || spec.primaryRole() == null ? null
+                            : BomCalculationRequest.ProductRole.valueOf(spec.primaryRole().name()),
+                    l.quantity(), l.unit(), l.layoutLabel(),
                     l.zoneLabel(), l.primaryAnchorLineNo() == null ? null : String.valueOf(l.primaryAnchorLineNo()));
         }).toList();
         return new BomCalculationRequest(label, out);

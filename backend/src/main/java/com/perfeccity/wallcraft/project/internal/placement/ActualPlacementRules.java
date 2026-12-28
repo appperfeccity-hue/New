@@ -1,5 +1,7 @@
 package com.perfeccity.wallcraft.project.internal.placement;
 
+import com.perfeccity.wallcraft.product.api.ProductRole;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,14 +25,19 @@ public final class ActualPlacementRules {
     private ActualPlacementRules() {
     }
 
-    public record Fact(String layoutLabel, String zoneLabel, String skuId, String classification) {
+    public record Fact(String layoutLabel, String zoneLabel, String skuId, String classification, ProductRole role) {
+
+        /** Only PANEL-role SKUs are geometric Primary placements (OD-C12 decision 5, G2-R6). */
+        boolean panel() {
+            return "PRIMARY".equals(classification) && role == ProductRole.PANEL;
+        }
     }
 
     public static List<String> check(List<Fact> facts, Set<String> zoneKeys) {
         Map<String, Integer> perZone = new TreeMap<>();
         Map<String, Set<String>> perLayout = new TreeMap<>();
         for (Fact f : facts) {
-            if ("PRIMARY".equals(f.classification())) {
+            if (f.panel()) {
                 perZone.merge(f.layoutLabel() + "/" + f.zoneLabel(), 1, Integer::sum);
                 perLayout.computeIfAbsent(f.layoutLabel(), k -> new HashSet<>()).add(f.skuId());
             }

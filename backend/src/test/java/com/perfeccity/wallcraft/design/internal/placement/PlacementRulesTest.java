@@ -2,6 +2,7 @@ package com.perfeccity.wallcraft.design.internal.placement;
 
 import com.perfeccity.wallcraft.design.internal.placement.PlacementRules.PlacementFact;
 import com.perfeccity.wallcraft.design.internal.placement.PlacementRules.ZoneKey;
+import com.perfeccity.wallcraft.product.api.ProductRole;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PlacementRulesTest {
 
     private static PlacementFact primary(String layout, String zone, String sku) {
-        return new PlacementFact(layout, zone, sku, "PRIMARY");
+        return new PlacementFact(layout, zone, sku, "PRIMARY", ProductRole.PANEL);
     }
 
     @Test
@@ -44,7 +45,7 @@ class PlacementRulesTest {
     @Test
     void levelA_nonPrimaryPlacementsDoNotCount() {
         assertThat(PlacementRules.check(List.of(primary("A", "Z1", "P1"),
-                new PlacementFact("A", "Z1", "O1", "OPTION"), new PlacementFact("A", "Z1", "X1", "ADD_ON")))).isEmpty();
+                new PlacementFact("A", "Z1", "O1", "OPTION", null), new PlacementFact("A", "Z1", "X1", "ADD_ON", null)))).isEmpty();
     }
 
     @Test
@@ -57,7 +58,7 @@ class PlacementRulesTest {
     @Test
     void levelB_zoneWithOnlyAnOptionIsIncomplete() {
         List<ZoneKey> zones = List.of(new ZoneKey("A", "Z1"));
-        assertThat(PlacementRules.completeness(zones, List.of(new PlacementFact("A", "Z1", "O1", "OPTION"))))
+        assertThat(PlacementRules.completeness(zones, List.of(new PlacementFact("A", "Z1", "O1", "OPTION", null))))
                 .hasSize(1);
     }
 
@@ -123,5 +124,25 @@ class PlacementRulesTest {
                     primary("A", "Z2", "PANEL-B"), primary("A", "Z3", "PANEL-C"), primary("A", "Z4", "PANEL-D"))))
                     .hasSize(2);
         }
+    }
+
+    // ---- OD-C12 decision 5: only PANEL-role placements count (F-13).
+
+    private static PlacementFact trim(String zone) {
+        return new PlacementFact("A", zone, "TRIM-" + zone, "PRIMARY", ProductRole.SUPPORTING_PRODUCT);
+    }
+
+    @Test
+    void aTrimBesideAPanelIsAcceptedAndDoesNotCount() {
+        assertThat(PlacementRules.check(List.of(primary("A", "Z1", "P1"), trim("Z1"), primary("A", "Z2", "P2"), trim("Z2"),
+                primary("A", "Z3", "P3"), trim("Z3")))).isEmpty();
+    }
+
+    @Test
+    void aZoneWithOnlyATrimOrARolelessProductIsIncomplete() {
+        List<ZoneKey> zones = List.of(new ZoneKey("A", "Z1"));
+        assertThat(PlacementRules.completeness(zones, List.of(trim("Z1")))).hasSize(1);
+        assertThat(PlacementRules.completeness(zones, List.of(new PlacementFact("A", "Z1", "NEW", "PRIMARY", null))))
+                .hasSize(1);
     }
 }

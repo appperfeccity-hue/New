@@ -1,6 +1,7 @@
 package com.perfeccity.wallcraft.project.internal.placement;
 
 import com.perfeccity.wallcraft.project.internal.placement.ActualPlacementRules.Fact;
+import com.perfeccity.wallcraft.product.api.ProductRole;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -16,7 +17,7 @@ class ActualPlacementRulesTest {
             List.of(0.0, 0.0), List.of(1000.0, 0.0), List.of(1000.0, 1000.0), List.of(0.0, 1000.0));
 
     private static Fact primary(String zone, String sku) {
-        return new Fact("A", zone, sku, "PRIMARY");
+        return new Fact("A", zone, sku, "PRIMARY", ProductRole.PANEL);
     }
 
     @Test
@@ -71,5 +72,13 @@ class ActualPlacementRulesTest {
         assertThat(ActualPlacementRules.check(List.of(primary("Z1", "PANEL-A"), primary("Z1", "PANEL-A"),
                 primary("Z2", "PANEL-A")), Set.of("A/Z1", "A/Z2")))
                 .singleElement().asString().contains("Zone A/Z1 would have 2 Primary placements");
+    }
+
+    @Test
+    void trimsDoNotCountAndDoNotCompleteAZone() {
+        // OD-C12 decision 5 (F-13).
+        Fact trim = new Fact("A", "Z1", "TRIM", "PRIMARY", ProductRole.SUPPORTING_PRODUCT);
+        assertThat(ActualPlacementRules.check(List.of(primary("Z1", "P1"), trim), Set.of("A/Z1"))).isEmpty();
+        assertThat(ActualPlacementRules.check(List.of(trim), Set.of("A/Z1"))).singleElement().asString().contains("A/Z1");
     }
 }

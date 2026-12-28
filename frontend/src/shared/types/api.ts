@@ -29,11 +29,30 @@ export interface ProductSpecification {
   installationProduct: boolean;
   permittedClassifications: BomClassification[];
   technicalSpecifications: Record<string, string>;
+  /** Role in PRIMARY use; null when not assigned or not applicable. */
+  primaryRole: ProductRole | null;
+  /** Main SKU this one is a colour of, as linked by Admin. */
+  colourOfSkuId: string | null;
+  /** Null means not recorded, which is never a pass. */
+  clearance: ProductClearance | null;
+}
+
+export type ProductRole = 'PANEL' | 'SUPPORTING_PRODUCT';
+
+export interface ProductClearance {
+  required: boolean;
+  leftMm: number | null;
+  rightMm: number | null;
+  aboveMm: number | null;
+  belowMm: number | null;
+  frontMm: number | null;
 }
 
 export interface SkuView {
   specification: ProductSpecification;
   hasImage: boolean;
+  /** A published design uses the SKU as PRIMARY, so its role can no longer change. */
+  roleLocked: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Read-only implementation of the Product public API. Returns immutable DTOs, never entities (TR-51, TR-52). */
 @Service
@@ -51,9 +52,11 @@ public class ProductQueryService implements ProductQueryApi {
     @Override
     public List<ProductSpecification> findVariantsOf(String skuId) {
         return skus.findById(skuId)
-                .map(s -> skus.findByFamilyCodeAndCategoryCodeAndProfileCodeAndStatusOrderBySkuIdAsc(
-                        s.getFamilyCode(), s.getCategoryCode(), s.getProfileCode(), SkuStatus.ACTIVE))
-                .orElse(List.of()).stream()
+                .map(s -> s.getColourOfSkuId() == null ? s : skus.findById(s.getColourOfSkuId()).orElseThrow())
+                .map(main -> Stream.concat(Stream.of(main),
+                        skus.findByColourOfSkuIdOrderBySkuIdAsc(main.getSkuId()).stream()))
+                .orElse(Stream.empty())
+                .filter(s -> s.getStatus() == SkuStatus.ACTIVE)
                 .map(this::toSpecification)
                 .toList();
     }
@@ -69,6 +72,6 @@ public class ProductQueryService implements ProductQueryApi {
                 s.getHeightMm(), s.getThicknessMm(), s.getCoverageSqm(), s.getUnitOfMeasure(), s.getFinishCode(),
                 s.getColourName(), s.getColourHex(), s.getMaterial(), s.isInstallationProduct(),
                 s.getPermittedClassifications(),
-                s.getTechnicalSpecifications());
+                s.getTechnicalSpecifications(), s.getPrimaryRole(), s.getColourOfSkuId(), s.getClearance());
     }
 }

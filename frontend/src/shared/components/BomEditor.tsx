@@ -132,7 +132,8 @@ export function BomEditor({ rows: initial, scopes, products, readOnly, onValidat
                   <select value={r.primaryAnchorLineNo ?? ''} disabled={readOnly}
                     onChange={(e) => update(i, { primaryAnchorLineNo: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">—</option>
-                    {rows.filter((o) => o.classification === 'PRIMARY' && o.lineNo !== r.lineNo && o.primaryAnchorLineNo == null)
+                    {rows.filter((o) => o.classification === 'PRIMARY' && o.lineNo !== r.lineNo
+                      && bySku.get(o.skuId)?.primaryRole === 'PANEL')
                       .map((o) => <option key={o.lineNo} value={o.lineNo}>#{o.lineNo} {o.skuId}</option>)}
                   </select>
                 </td>

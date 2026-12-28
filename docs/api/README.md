@@ -27,10 +27,10 @@ Errors are RFC 7807 `application/problem+json` responses with three extra fields
 | GET | `/skus` | List all SKUs |
 | GET | `/skus/{skuId}` | SKU detail |
 | POST | `/skus` | Create a SKU. The ID is generated from family, category, profile and variant. |
-| PUT | `/skus/{skuId}` | Update attributes. Identity changes return 409. |
+| PUT | `/skus/{skuId}` | Update attributes (full replacement, including `primaryRole`, `colourOfSkuId` and `clearance`). Identity changes return 422; a role or PRIMARY change on a locked SKU returns 409 `PRODUCT_ROLE_LOCKED`. |
 | PUT | `/skus/{skuId}/status` | Set status: `ACTIVE`, `INACTIVE` or `RETIRED` |
 | DELETE | `/skus/{skuId}` | Retire the SKU (soft delete; the ID is never reused) |
-| GET | `/skus/{skuId}/variants` | Variants in the same family, category and profile |
+| GET | `/skus/{skuId}/variants` | Active SKUs that Admin linked as colours of the same product |
 | POST/GET | `/skus/{skuId}/image` | Upload or download the SKU image (multipart `file`) |
 | GET/POST | `/masters/{families\|categories\|profiles\|variants}` | Identity masters |
 | PUT | `/masters/{type}/{code}` | Update a master entry |

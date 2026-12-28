@@ -6,6 +6,10 @@ import java.util.Set;
 
 /**
  * Immutable view of one SKU's Product Truth. Contains no commercial data (no prices).
+ *
+ * @param primaryRole   role in PRIMARY use; null when not assigned or not applicable
+ * @param colourOfSkuId the main SKU this one is a colour of, as linked by Admin; null for a main or unlinked SKU
+ * @param clearance     recorded clearance statement; null when not recorded
  */
 public record ProductSpecification(
         String skuId,
@@ -27,7 +31,10 @@ public record ProductSpecification(
         String material,
         boolean installationProduct,
         Set<BomClassification> permittedClassifications,
-        Map<String, String> technicalSpecifications) {
+        Map<String, String> technicalSpecifications,
+        ProductRole primaryRole,
+        String colourOfSkuId,
+        ProductClearance clearance) {
 
     /**
      * BOM classes (BR-93 to BR-95). Installation Products are cross-cutting and NOT a fourth class (BR-97).
@@ -51,11 +58,5 @@ public record ProductSpecification(
 
     public SkuReference reference() {
         return new SkuReference(skuId, name, status);
-    }
-
-    /** True when both SKUs share family, category and profile, i.e. differ at most in variant (finish). */
-    public boolean sameProfileAs(ProductSpecification other) {
-        return familyCode.equals(other.familyCode) && categoryCode.equals(other.categoryCode)
-                && profileCode.equals(other.profileCode);
     }
 }

@@ -8,7 +8,12 @@ import com.perfeccity.wallcraft.product.internal.persistence.ProductFamilyReposi
 import com.perfeccity.wallcraft.product.internal.persistence.ProductProfileRepository;
 import com.perfeccity.wallcraft.product.internal.persistence.ProductVariantRepository;
 import com.perfeccity.wallcraft.product.internal.persistence.SkuRepository;
+import com.perfeccity.wallcraft.product.internal.persistence.SkuRoleLockRepository;
+import com.perfeccity.wallcraft.product.api.ProductClearance;
+import com.perfeccity.wallcraft.product.api.ProductSpecification.BomClassification;
+import com.perfeccity.wallcraft.product.internal.sku.ColourLinkPolicy;
 import com.perfeccity.wallcraft.product.internal.sku.Sku;
+import com.perfeccity.wallcraft.product.internal.sku.SkuRoleLock;
 import com.perfeccity.wallcraft.product.internal.attributes.SkuAttributes;
 import com.perfeccity.wallcraft.product.internal.sku.SkuIdentity;
 import com.perfeccity.wallcraft.product.internal.sku.SkuStatus;
@@ -18,11 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** SKU Master business rules (Product Truth, Admin authority). */
 @Service
@@ -38,10 +47,12 @@ public class SkuService {
     private final ProductVariantRepository variants;
     private final TechnicalSpecificationPolicy specificationPolicy;
     private final ObjectStorageApi storage;
+    private final SkuRoleLockRepository roleLocks;
 
     public SkuService(SkuRepository skus, ProductFamilyRepository families, ProductCategoryRepository categories,
                       ProductProfileRepository profiles, ProductVariantRepository variants,
-                      TechnicalSpecificationPolicy specificationPolicy, ObjectStorageApi storage) {
+                      TechnicalSpecificationPolicy specificationPolicy, ObjectStorageApi storage,
+                      SkuRoleLockRepository roleLocks) {
         this.skus = skus;
         this.families = families;
         this.categories = categories;
@@ -49,6 +60,7 @@ public class SkuService {
         this.variants = variants;
         this.specificationPolicy = specificationPolicy;
         this.storage = storage;
+        this.roleLocks = roleLocks;
     }
 
     public Sku create(SkuCommands.CreateSku command) {
@@ -73,13 +85,19 @@ public class SkuService {
             throw ProductProblem.conflict("SKU_ID_EXISTS",
                     "skuId " + skuId + " already exists or was retired; a skuId is never reused");
         }
+        List<String> linkViolations = validateColourLink(skuId, family, null, command.attributes());
+        if (!linkViolations.isEmpty()) {
+            throw ProductProblem.rejected("SKU_INVALID", "The SKU cannot be created", linkViolations);
+        }
         Sku sku = new Sku(family, category, profile, variant);
         sku.updateAttributes(command.attributes());
         return skus.save(sku);
     }
 
     public Sku update(String skuId, SkuCommands.UpdateSku command) {
-        Sku sku = get(skuId);
+        // Row lock: serializes with a publication that is locking this SKU's role (AB-01 §3.6).
+        Sku sku = skus.findAllForUpdate(List.of(skuId)).stream().findFirst()
+                .orElseThrow(() -> ProductProblem.notFound("SKU " + skuId));
         if (sku.getStatus() == SkuStatus.RETIRED) {
             throw ProductProblem.conflict("SKU_RETIRED", "A retired SKU cannot be edited");
         }
@@ -93,6 +111,16 @@ public class SkuService {
                     "Identity-generating attributes of an existing SKU cannot be changed (BR-87b)", identityChanges);
         }
         List<String> violations = validateAttributes(command.attributes());
+        if (violations.isEmpty()) {
+            checkRoleLock(sku, command.attributes());
+            if (command.attributes().permittedClassifications().contains(BomClassification.PRIMARY)
+                    && !sku.getPermittedClassifications().contains(BomClassification.PRIMARY)
+                    && command.attributes().primaryRole() == null) {
+                violations.add("Adding PRIMARY to an existing SKU needs a Product Role in the same change (G2-R5b)");
+            }
+            violations.addAll(validateColourLink(skuId, sku.getFamilyCode(), sku.getColourOfSkuId(),
+                    command.attributes()));
+        }
         if (!violations.isEmpty()) {
             throw ProductProblem.rejected("SKU_INVALID", "The SKU cannot be saved", violations);
         }
@@ -150,6 +178,81 @@ public class SkuService {
         return skus.findAllByOrderBySkuIdAsc();
     }
 
+    /** SKU ids whose role is locked by a published design. */
+    @Transactional(readOnly = true)
+    public Set<String> lockedRoles(Collection<String> skuIds) {
+        return roleLocks.findAllById(skuIds).stream().map(SkuRoleLock::getSkuId).collect(Collectors.toSet());
+    }
+
+    /** G2-R5 / G2-R5b: after a published design uses the SKU, neither its role nor its PRIMARY permission changes. */
+    private void checkRoleLock(Sku sku, SkuAttributes a) {
+        roleLocks.findById(sku.getSkuId()).ifPresent(lock -> {
+            if (a.primaryRole() != lock.getLockedRole()
+                    || !a.permittedClassifications().contains(BomClassification.PRIMARY)) {
+                throw ProductProblem.conflict("PRODUCT_ROLE_LOCKED", "SKU " + sku.getSkuId()
+                        + " is used in a published design, so its Product Role (" + lock.getLockedRole()
+                        + ") and PRIMARY permission cannot change");
+            }
+        });
+    }
+
+    /**
+     * A colour link is an explicit Admin statement and points at the product's main SKU, one level deep. While linked,
+     * the SKUs must stay the same product; to change such a fact, remove the link first.
+     */
+    private List<String> validateColourLink(String skuId, String familyCode, String currentLink, SkuAttributes a) {
+        List<String> v = new ArrayList<>();
+        List<Sku> colours = skus.findByColourOfSkuIdOrderBySkuIdAsc(skuId);
+        colours.forEach(c -> v.addAll(ColourLinkPolicy.differences(familyCode, a, c)));
+        String mainId = a.colourOfSkuId();
+        if (mainId == null) {
+            return v;
+        }
+        if (mainId.equals(skuId)) {
+            return List.of("A SKU cannot be a colour of itself");
+        }
+        if (!colours.isEmpty()) {
+            v.add("Other SKUs are linked as colours of this SKU, so it is the main SKU and cannot be linked itself");
+        }
+        Sku main = skus.findById(mainId).orElse(null);
+        if (main == null) {
+            v.add("Colour link: SKU " + mainId + " does not exist");
+            return v;
+        }
+        if (main.getColourOfSkuId() != null) {
+            v.add("Colour link: " + mainId + " is itself a colour of " + main.getColourOfSkuId() + "; link to that SKU");
+            return v;
+        }
+        if (main.getStatus() == SkuStatus.RETIRED && !mainId.equals(currentLink)) {
+            v.add("Colour link: SKU " + mainId + " is retired");
+        }
+        v.addAll(ColourLinkPolicy.differences(familyCode, a, main));
+        skus.findByColourOfSkuIdOrderBySkuIdAsc(mainId).stream().filter(c -> !c.getSkuId().equals(skuId))
+                .filter(c -> a.colourName() != null && c.getColourName() != null
+                        && a.colourName().trim().equalsIgnoreCase(c.getColourName().trim()))
+                .forEach(c -> v.add("Colour '" + a.colourName().trim() + "' is already used by " + c.getSkuId()));
+        return v;
+    }
+
+    private static List<String> validateClearance(ProductClearance c) {
+        List<BigDecimal> sides = c == null ? List.of()
+                : Stream.of(c.leftMm(), c.rightMm(), c.aboveMm(), c.belowMm(), c.frontMm()).filter(Objects::nonNull).toList();
+        if (c == null || (!c.required() && sides.isEmpty())) {
+            return List.of();
+        }
+        if (!c.required()) {
+            return List.of("Clearance is recorded as not needed, so no clearance size may be given");
+        }
+        if (sides.size() < 5) {
+            return List.of("Clearance needs all five sizes: left, right, above, below and front (enter 0 where none is needed)");
+        }
+        if (sides.stream().anyMatch(s -> s.signum() < 0)) {
+            return List.of("Clearance sizes cannot be negative");
+        }
+        return sides.stream().allMatch(s -> s.signum() == 0)
+                ? List.of("All clearance sizes are 0; record the clearance as not needed instead") : List.of();
+    }
+
     private List<String> validateAttributes(SkuAttributes a) {
         List<String> v = new ArrayList<>();
         if (a == null) {
@@ -169,6 +272,10 @@ public class SkuService {
             v.add("Colour hex must look like #RRGGBB");
         }
         v.addAll(PermittedClassificationPolicy.validate(a.permittedClassifications(), a.installationProduct()));
+        if (a.primaryRole() != null && !a.permittedClassifications().contains(BomClassification.PRIMARY)) {
+            v.add("A Product Role applies only to a SKU permitted as PRIMARY; remove the role (G2-R2)");
+        }
+        v.addAll(validateClearance(a.clearance()));
         v.addAll(specificationPolicy.validateInput(a.technicalSpecifications()));
         return v;
     }

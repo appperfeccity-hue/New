@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, fetchBlob } from '../../../shared/api/client';
-import type { BomClassification, MasterView, ParameterDefinition, SkuRequest, SkuView } from '../../../shared/types/api';
+import type { BomClassification, MasterView, ParameterDefinition, ProductClearance, ProductRole, SkuRequest, SkuView } from '../../../shared/types/api';
 import { Badge, Card, Field, Loading, Notice, ProblemAlert, useLoad } from '../../../shared/components/ui';
 
 const EMPTY: SkuRequest = {
   familyCode: '', categoryCode: '', profileCode: '', variantCode: '', name: '', description: null,
   widthMm: null, heightMm: null, thicknessMm: null, coverageSqm: null, unitOfMeasure: 'PCS', finishCode: null,
   colourName: null, colourHex: null, material: null, installationProduct: false, permittedClassifications: ['PRIMARY'],
-  technicalSpecifications: {},
+  technicalSpecifications: {}, primaryRole: null, colourOfSkuId: null, clearance: null,
 };
+
+const NO_SIDES = { leftMm: null, rightMm: null, aboveMm: null, belowMm: null, frontMm: null };
+const SIDES: [keyof Omit<ProductClearance, 'required'>, string][] = [
+  ['leftMm', 'Left (mm)'], ['rightMm', 'Right (mm)'], ['aboveMm', 'Above (mm)'], ['belowMm', 'Below (mm)'], ['frontMm', 'Front (mm)'],
+];
 
 const CLASSES: BomClassification[] = ['PRIMARY', 'OPTION', 'ADD_ON'];
 
@@ -24,6 +29,8 @@ export function SkuEditor() {
   const [saved, setSaved] = useState<string | null>(null);
   const [image, setImage] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!editing);
+  const [roleLocked, setRoleLocked] = useState(false);
+  const all = useLoad(() => api.get<SkuView[]>('/api/product/skus'), []);
 
   const masters = useLoad(async () => {
     const [families, categories, profiles, variants] = await Promise.all(
@@ -38,12 +45,16 @@ export function SkuEditor() {
       const { skuId: _id, status: st, ...rest } = v.specification;
       setForm(rest);
       setStatus(st);
+      setRoleLocked(v.roleLocked);
       setLoaded(true);
       if (v.hasImage) fetchBlob(`/api/product/skus/${skuId}/image`).then((b) => setImage(URL.createObjectURL(b))).catch(() => {});
     }).catch(setError);
   }, [skuId]);
 
   const set = <K extends keyof SkuRequest>(k: K, v: SkuRequest[K]) => setForm((f) => ({ ...f, [k]: v }));
+  // Only main SKUs can be linked to; a colour points at the product's main SKU.
+  const mainSkus = (all.data ?? []).map((s) => s.specification)
+    .filter((p) => p.skuId !== skuId && !p.colourOfSkuId && (p.status !== 'RETIRED' || p.skuId === form.colourOfSkuId));
   const num = (v: string) => (v === '' ? null : Number(v));
   const previewId = [form.familyCode, form.categoryCode, form.profileCode, form.variantCode].every(Boolean)
     ? `${form.familyCode}-${form.categoryCode}-${form.profileCode}-${form.variantCode}` : '—';
@@ -141,12 +152,55 @@ export function SkuEditor() {
         <div className="row">
           {CLASSES.map((c) => (
             <label key={c} className="check">
-              <input type="checkbox" checked={form.permittedClassifications.includes(c)}
-                onChange={(e) => set('permittedClassifications', e.target.checked
-                  ? [...form.permittedClassifications, c] : form.permittedClassifications.filter((x) => x !== c))} /> {c}
+              <input type="checkbox" checked={form.permittedClassifications.includes(c)} disabled={c === 'PRIMARY' && roleLocked}
+                onChange={(e) => setForm((f) => ({
+                  ...f,
+                  permittedClassifications: e.target.checked
+                    ? [...f.permittedClassifications, c] : f.permittedClassifications.filter((x) => x !== c),
+                  primaryRole: c === 'PRIMARY' && !e.target.checked ? null : f.primaryRole,
+                }))} /> {c}
             </label>
           ))}
         </div>
+        {form.permittedClassifications.includes('PRIMARY') && (
+          <Field label="Product Role (as PRIMARY)" hint={roleLocked ? 'Locked: a published design uses this product.'
+            : 'Needed before a design can use this product. It cannot change after a design is published with it.'}>
+            <select value={form.primaryRole ?? ''} disabled={roleLocked}
+              onChange={(e) => set('primaryRole', (e.target.value || null) as ProductRole | null)}>
+              <option value="">Not assigned</option>
+              <option value="PANEL">Wall panel</option>
+              <option value="SUPPORTING_PRODUCT">Supporting product (trim, connector)</option>
+            </select>
+          </Field>
+        )}
+      </Card>
+      <Card title="Colours of the same product">
+        <Field label="This is a colour of" hint="Link only the same product in another colour. Size, material and other facts must match.">
+          <select value={form.colourOfSkuId ?? ''} onChange={(e) => set('colourOfSkuId', e.target.value || null)}>
+            <option value="">Not linked</option>
+            {mainSkus.map((p) => <option key={p.skuId} value={p.skuId}>{p.skuId} — {p.name}</option>)}
+          </select>
+        </Field>
+      </Card>
+      <Card title="Clearance">
+        <Field label="Free space needed" hint="Add-ons cannot be published until this is recorded.">
+          <select value={form.clearance === null ? '' : form.clearance.required ? 'YES' : 'NO'}
+            onChange={(e) => set('clearance', e.target.value === '' ? null : { ...NO_SIDES, required: e.target.value === 'YES' })}>
+            <option value="">Not recorded</option>
+            <option value="NO">Not needed</option>
+            <option value="YES">Needed</option>
+          </select>
+        </Field>
+        {form.clearance?.required && (
+          <div className="form-grid">
+            {SIDES.map(([k, label]) => (
+              <Field key={k} label={label}>
+                <input type="number" min={0} value={form.clearance?.[k] ?? ''}
+                  onChange={(e) => set('clearance', { ...form.clearance!, [k]: num(e.target.value) })} />
+              </Field>
+            ))}
+          </div>
+        )}
       </Card>
       <Card title="Technical specifications (Canonical Parameter Dictionary)">
         <div className="form-grid">

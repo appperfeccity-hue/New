@@ -77,6 +77,14 @@ class BoundaryRulesTest {
                 .check(CLASSES);
     }
 
+    @Test
+    void onlyDesignLocksProductRoles() {
+        noClasses().that().resideOutsideOfPackages(ROOT + ".design..", ROOT + ".product..")
+                .should().dependOnClassesThat().haveSimpleName("ProductRoleLockApi")
+                .because("only Design publication may lock a Product Role (ADR AB-01 §3.2)")
+                .check(CLASSES);
+    }
+
     // ------------------------------------------------------------------ business separation
 
     @Test

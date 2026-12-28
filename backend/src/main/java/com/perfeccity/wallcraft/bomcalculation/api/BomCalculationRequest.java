@@ -15,6 +15,11 @@ public record BomCalculationRequest(String bomLabel, List<Line> lines) {
         PRIMARY, OPTION, ADD_ON
     }
 
+    /** Role of a PRIMARY line's SKU, supplied by the caller from Product Truth (OD-C12). Never determined here. */
+    public enum ProductRole {
+        PANEL, SUPPORTING_PRODUCT
+    }
+
     public BomCalculationRequest {
         lines = List.copyOf(lines);
     }
@@ -24,6 +29,7 @@ public record BomCalculationRequest(String bomLabel, List<Line> lines) {
      *
      * @param lineRef          caller's line reference (unique within the request)
      * @param classification   classification usage; may be null only for an Installation Product
+     * @param productRole      role of the SKU in PRIMARY use; null when not assigned or not applicable
      * @param layoutRef        wall Layout the line belongs to (nullable for whole-BOM-only lines)
      * @param zoneRef          Zone the line belongs to (nullable)
      * @param primaryAnchorRef lineRef of the owning Primary item (BR-96); never a SKU or BOM identity
@@ -34,6 +40,7 @@ public record BomCalculationRequest(String bomLabel, List<Line> lines) {
             Classification classification,
             boolean installationProduct,
             Set<Classification> permittedClassifications,
+            ProductRole productRole,
             BigDecimal quantity,
             String unit,
             String layoutRef,
