@@ -24,8 +24,9 @@ Before you add an import, API call, event, foreign key or copied field:
 
 Nothing depends on `project`, not even through an event listener.
 
-This file is guidance. It cannot block an action. A passing test, hook, check or evaluation is not approval. Only Akshay
-can approve a change to a business rule, contract, architecture decision or authority, and the approval must be recorded.
+These instructions are mandatory. They cannot technically block an action, so stop and ask when one of them would be
+broken. A passing test, hook, check or evaluation is not approval. Only Akshay can approve a change to a business rule,
+contract, architecture decision or authority, and the approval must be recorded.
 
 ## Never break these
 

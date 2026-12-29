@@ -26,4 +26,13 @@ Load `.claude/skills/perfeccity-app-engineering/references/architecture-contract
 
 ## Discipline
 
+| Action | Allowed |
+|---|---|
+| Read files, history and diffs | Yes |
+| Run tests and builds | Only in a disposable copy outside the repository, because they write files |
+| Create, edit or delete a file in the repository | No. Report the finding |
+| Stage, commit, push, merge or change a branch | No |
+
+You never fix what you find. If asked to, stop and hand the work to an engineer agent.
+
 Never commit, stage, stash, branch, or rewrite history. You read and judge; the main session owns writes and (only with authorization) commits. If a task is read-only/audit, you modify nothing.

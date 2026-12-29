@@ -40,7 +40,10 @@ The application stores only the confirmation that the quotation was accepted and
   - TPS must **not** become another Project authority.
 - Keep these **concerns distinct** — do not merge them. Verify actual method names against the code before relying; at this commit the TPS module exposes `generate(...)` and an internal `assemble(...)`:
   - **generation** — produce a TPS from a protected Actual BOM (`TpsGenerationApi.generate`).
-  - **regeneration** — print the TPS again from the same protected BOM (`docs/implementation/step-5-quotation-and-tps.md`).
+  - **download** — open an existing TPS document. It never changes.
+  - **regeneration** — create another document, with its own number, from the same protected project and the product details frozen at protection. It must never read present Product Truth for those details (`docs/implementation/step-5-quotation-and-tps.md`).
+  - **older projects** — a project protected before step 5 has no frozen details. Its TPS prints present details and says so. Do not extend this exception.
+  - **a new protected BOM for the same project** — not supported. A protected BOM cannot be reopened.
   - **association** — associate a TPS with a project and record history (Project-owned).
 - **Official document title** (constant `TpsGenerationApi.OFFICIAL_TITLE`): "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION". Hard requirement: the title must **retain** the clause "NOT A COMMERCIAL QUOTATION" and TPS must carry no commercial-quotation functionality. Do not soften, translate away, or omit it.
 - **No commercial quotation functionality in TPS.** No pricing-as-quote, no customer-facing price totals presented as an offer, no order/quote conversion. If someone asks for quotation features in TPS, reject and escalate — that is a new authority/domain, not a TPS enhancement.
@@ -48,6 +51,6 @@ The application stores only the confirmation that the quotation was accepted and
 ## When you touch BOM/TPS
 
 1. Confirm which BOM authority owns the data (Design = Reference, Project = Actual).
-2. Keep `bomcalculation`/`tps` as capabilities — they read owners' data and compute/document; they never become the owner.
-3. Preserve the lifecycle gate and the three distinct TPS operations.
+2. Keep `bomcalculation`/`tps` as capabilities — the owner sends them the data and they compute or document it; they never read or become the owner.
+3. Preserve the lifecycle gate and the distinct TPS operations.
 4. Tests assert: unprotected → TPS rejected; title retains "NOT A COMMERCIAL QUOTATION" (full official title "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION"); no extra BOM type; shared structural invariants hold on both BOMs.

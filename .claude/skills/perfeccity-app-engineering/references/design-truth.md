@@ -25,7 +25,7 @@ The placements a Designer authors (which SKU/variant, where, at what orientation
 ## Publication
 
 - Publication makes a design the authoritative, referenceable source. Preserve the reference identifiers that downstream consumers depend on — notably `sourceDesignId` and `sourcePublicationReference` (and `configurationDesignId` on the Project side). Do not rename, repurpose, or drop them.
-- Publication integrity is a tested invariant: a published design's authored composition must not change underneath its consumers. Versioning/republication rules come from the approved decisions — read them; do not invent a versioning scheme.
+- Publication integrity is a tested invariant: a published design's authored composition must not change underneath its consumers. A published or withdrawn design never changes. "Copy as new design" creates a draft with its own code, and only that draft is edited. Publishing it creates a separate publication. Existing projects keep the publication they were made from. Do not add design versions.
 
 ## Hard "do not" list
 

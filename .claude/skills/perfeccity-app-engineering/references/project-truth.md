@@ -12,9 +12,13 @@ Sources: `docs/implementation/step-4-customer-wall.md`, `docs/implementation/ste
 
 ## INVARIANT 2 — Consultant placement immutability (the most frequently attacked rule)
 
-A Consultant **may** change actual, customer-specific:
-- wall width and height. The layout and its rectangular zones follow the published proportion; a layout size is never typed;
-- zone sizes, within the Designer's published limits.
+A Consultant **may** change the customer's wall and zone sizes, in this order:
+
+1. The Consultant enters the customer's wall width and height.
+2. The application sets the layout from the wall, and the rectangular zones, in the published proportion. Width and height are independent. A layout size is never typed.
+3. The Consultant may then type zone sizes. They are stored as typed. The check reports a size outside the Designer's limits, and any gap or overlap.
+4. Entering the wall again repeats step 2 and replaces the zone sizes typed earlier.
+5. Placements never change. Nothing is corrected silently. Validation and approval are refused while a finding is open.
 
 A Consultant may also choose a colour the design offers and leave out optional furniture. Neither edits a placement (`docs/implementation/step-4-customer-wall.md`).
 

@@ -20,9 +20,9 @@ Owns the **actual, customer-specific** Wall, Layout, and Zone geometry. It consu
 
 ## When the customer's wall changes
 
-If the customer's measured wall dimensions change, the application recalculates the project geometry only as permitted by the approved wall-to-layout rules and checks it against the selected published design. It must not move or resize Designer-authored placements. If the selected design no longer fits, Actual BOM approval remains blocked until the measurements are corrected or the Consultant selects another compatible published design. Changes to the published design itself require a new design authored by a Designer; the existing published design is not edited.
+If the customer's measured wall dimensions change, the application recalculates the project geometry only as permitted by the approved wall-to-layout rules (`project-truth.md`, invariant 2) and checks it against the selected published design. It must not move or resize Designer-authored placements. If the selected design no longer fits, Actual BOM approval remains blocked until the measurements are corrected or the Consultant selects another compatible published design. Changes to the published design itself require a new design authored by a Designer; the existing published design is not edited (`design-truth.md`, Publication).
 
-A zone taller than its panel stays blocked. No installation method for tall walls has been approved. Do not infer one from other geometry rules.
+A zone taller than its panel stays blocked. The check compares each zone with its panel; a tall wall or layout is not blocked for its height alone. This is a guard, not a solution for tall walls. Joints, stacked panels and other installation methods are not approved (A5). Do not infer one.
 
 ## When geometry rules are under-specified
 

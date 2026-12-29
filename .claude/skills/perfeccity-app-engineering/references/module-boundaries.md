@@ -34,7 +34,7 @@ There are exactly seven modules in `com.perfeccity.wallcraft`. Each has a public
 | `product` | Business authority (Admin) | Product Truth | infrastructure |
 | `design` | Business authority (Designer) | Design Truth, Reference BOM | product, bomcalculation, infrastructure |
 | `project` | Business authority (Consultant) | Project Truth, Actual BOM | product, design, bomcalculation, tps, infrastructure |
-| `bomcalculation` | Shared capability | No business facts, no tables | infrastructure |
+| `bomcalculation` | Shared capability | No business facts, no tables | infrastructure, only if an approved technical service is required |
 | `tps` | Shared capability | Technical metadata of its documents | infrastructure |
 | `security` | Technical | Users, roles, access rules | none |
 | `infrastructure` | Technical | Storage, PDF and other adapters | none |
@@ -46,7 +46,7 @@ There are exactly seven modules in `com.perfeccity.wallcraft`. Each has a public
 - **No module depends on `project`**, directly or through an event listener.
 - Never import another module's `internal` package. No circular dependencies.
 - Never expose a JPA entity or repository through `api/`. Published types are immutable DTOs.
-- Module interactions are synchronous `api` calls today; no application events are published. An event does not remove a dependency: a listener still depends on the publisher's types. Introducing one needs the same approval, and it must not bypass ownership or approval steps (G4).
+- Module interactions are synchronous `api` calls today; no application events are published. G4 allows an event where asynchronous communication is appropriate. A listener still depends on the publisher, so it must follow the table above and must not bypass ownership or approval.
 - Every module declares `allowedDependencies` explicitly. An omitted declaration means "unrestricted".
 
 ## New module or dependency = architecture decision
@@ -55,4 +55,4 @@ Specify it, justify it by ownership and get the owner's approval first (Stages 2
 
 ## Verification
 
-Run `ArchitectureTest`, `BoundaryRulesTest` and `PersistenceOwnershipTest` for any cross-module change. If one fails, fix the code. Changing the test or `package-info.java` to make it pass is an architecture change.
+Run `ArchitectureTest`, `BoundaryRulesTest` and `PersistenceOwnershipTest` for any cross-module change. If one fails, fix the code. Changing `package-info.java`, or weakening a test so that it passes, is an architecture change. Adding a new migration and its owner to `PersistenceOwnershipTest` is routine.

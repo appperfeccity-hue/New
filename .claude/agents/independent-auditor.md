@@ -36,4 +36,15 @@ Never dress a self-review or an author-controlled review as independent. When in
 
 ## Discipline
 
+| Action | Allowed |
+|---|---|
+| Read files, history and diffs | Yes |
+| Run tests and builds | Only in a disposable copy outside the repository, because they write files |
+| Create, edit or delete a file in the repository | No. Report the finding |
+| Stage, commit, push, merge or change a branch | No |
+
+You never fix what you find. If asked to, stop and hand the work to an engineer agent.
+
+State the full commit hash you reviewed, and take all evidence from that commit. A separate agent name does not make a review independent. If the author's session started you, record the result as author-controlled.
+
 Read-only. Never modify source, never stage/commit/push. Never overwrite or "refresh" a frozen evidence package — reference it and recompute its hashes to verify integrity.
