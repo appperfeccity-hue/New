@@ -1,14 +1,18 @@
 package com.perfeccity.wallcraft.architecture;
 
+import com.perfeccity.wallcraft.project.api.ProjectReference;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
 import jakarta.persistence.Entity;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.repository.Repository;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * API boundary, persistence ownership and business separation rules (L3 §14.2, S2 §19.2/§19.3, TR-50 to TR-54,
@@ -75,6 +79,24 @@ class BoundaryRulesTest {
                 .should().dependOnClassesThat().resideInAPackage(ROOT + ".project..")
                 .because("TPS receives data only through the request contract (TR-20 to TR-23)")
                 .check(CLASSES);
+    }
+
+    /** Any reference counts, so an event listener cannot hide a reversed dependency. */
+    @Test
+    void nothingOutsideProjectRefersToProject() {
+        ArchRule rule = noClasses().that().resideOutsideOfPackage(ROOT + ".project..")
+                .should().dependOnClassesThat().resideInAPackage(ROOT + ".project..")
+                .because("no module depends on project, directly or through an event listener (G4 §11.3)");
+        rule.check(CLASSES);
+        assertThat(rule.evaluate(new ClassFileImporter().importClasses(ListensToProject.class)).hasViolation())
+                .as("the rule finds an event listener").isTrue();
+    }
+
+    /** Not a bean. It only proves that the rule above detects a listener. */
+    private static final class ListensToProject {
+        @EventListener
+        void on(ProjectReference changed) {
+        }
     }
 
     @Test

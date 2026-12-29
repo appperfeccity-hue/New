@@ -123,6 +123,31 @@ class PublishedDesignStaysFixedIntegrationTest {
     }
 
     @Test
+    void publishingAChangedCopyLeavesAnExistingProjectAsItWas() throws Exception {
+        String project = "/api/project/projects/" + fx.preparedProject("consultant", source);
+        JsonNode before = fx.ok(get(project), "consultant", null);
+        JsonNode varianceBefore = fx.ok(get(project + "/actual-bom/variance"), "consultant", null);
+        JsonNode original = design(base);
+
+        JsonNode copy = fx.ok(post(base + "/copy"), "designer", null);
+        String copyBase = "/api/design/designs/" + copy.get("designId").asText();
+        long placement = copy.get("layouts").get(0).get("zones").get(0).get("placements").get(0).get("placementId").asLong();
+        fx.ok(put(copyBase + "/placements/" + placement), "designer",
+                Map.of("skuId", PRIMARY_ALT, "classification", "PRIMARY"));
+        JsonNode published = fx.ok(post(copyBase + "/publish"), "designer", null);
+        assertThat(published.get("publicationReference")).isNotEqualTo(original.get("publicationReference"));
+        assertThat(content(published)).as("the copy differs from the original").isNotEqualTo(content(original));
+
+        assertThat(design(base)).isEqualTo(original);
+        JsonNode after = fx.ok(get(project), "consultant", null);
+        assertThat(after).isEqualTo(before);
+        assertThat(after.get("sourcePublicationReference")).isEqualTo(original.get("publicationReference"));
+        assertThat(fx.ok(get(project + "/actual-bom/variance"), "consultant", null)).isEqualTo(varianceBefore);
+        fx.ok(post(project + "/actual-bom/copy-reference"), "consultant", null);
+        assertThat(fx.ok(get(project), "consultant", null).get("actualBom")).isEqualTo(before.get("actualBom"));
+    }
+
+    @Test
     void aNewProjectCannotStartFromAWithdrawnDesign() throws Exception {
         withdraw();
         MvcResult r = fx.call(post("/api/project/projects"), "consultant", FlowFixtures.projectRequest(

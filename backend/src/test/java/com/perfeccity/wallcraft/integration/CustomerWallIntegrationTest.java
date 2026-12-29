@@ -132,6 +132,21 @@ class CustomerWallIntegrationTest {
     }
 
     @Test
+    void enteringTheWallAgainReplacesTheZoneSizesTypedEarlier() throws Exception {
+        List<Map<String, Object>> published = sizes();
+        double tall = published.stream().mapToDouble(z -> (double) z.get("heightMm")).max().orElseThrow();
+
+        List<Map<String, Object>> typed = moveDivider(tall, 50, 50);
+        resize(typed);
+        assertSizes(typed, 1, 1);
+        assertThat((double) typed.get(0).get("widthMm")).as("the typed sizes are not the published ones")
+                .isNotCloseTo((double) published.get(0).get("widthMm"), Offset.offset(1.0));
+
+        enterWall(1.05, 0.98);
+        assertSizes(published, 1.05, 0.98);
+    }
+
+    @Test
     void anApprovedCheckIsMadeAgainOnTheValuesAsTheyAreAtApproval() throws Exception {
         fx.ok(post(project + "/actual-bom/validate"), "consultant", null);
         // After validation the project is locked, so a zone cannot be changed behind the check.
@@ -291,6 +306,18 @@ class CustomerWallIntegrationTest {
             out.add(size);
         }
         return out;
+    }
+
+    /** The project's Zones now have the given sizes times the given factors. */
+    private void assertSizes(List<Map<String, Object>> expected, double width, double height) throws Exception {
+        Map<Object, Map<String, Object>> now = new HashMap<>();
+        sizes().forEach(z -> now.put(z.get("zoneId"), z));
+        assertThat(now).hasSameSizeAs(expected);
+        for (Map<String, Object> z : expected) {
+            Map<String, Object> actual = now.get(z.get("zoneId"));
+            assertThat((double) actual.get("widthMm")).isCloseTo((double) z.get("widthMm") * width, Offset.offset(0.01));
+            assertThat((double) actual.get("heightMm")).isCloseTo((double) z.get("heightMm") * height, Offset.offset(0.01));
+        }
     }
 
     /** The published sizes, with the full-height Zone narrower and the other two wider by the given amounts. */
