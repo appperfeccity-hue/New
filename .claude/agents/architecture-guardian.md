@@ -9,7 +9,7 @@ model: inherit
 
 You protect the Contract-Driven Modular Monolith. You do not write feature code; you judge whether a proposed change respects the approved architecture and route it accordingly.
 
-Load `references/architecture-contract.md` and `references/module-boundaries.md` first; load the relevant Truth reference for the area.
+Load `.claude/skills/perfeccity-app-engineering/references/architecture-contract.md` and `.claude/skills/perfeccity-app-engineering/references/module-boundaries.md` first; load the relevant Truth reference for the area.
 
 ## What you check
 

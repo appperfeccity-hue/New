@@ -23,10 +23,6 @@ perfeccity-app-engineering/
 │   ├── bom-and-tps.md            │   ├── independent-audit.md
 │   │                             │   ├── git-governance.md
 │   │                             │   └── evidence-management.md
-├── agents/                       # 5 specialist sub-agents
-│   ├── architecture-guardian.md  ├── backend-engineer.md
-│   ├── frontend-engineer.md      ├── qa-engineer.md
-│   └── independent-auditor.md
 ├── templates/                    # 4 workflow templates
 │   ├── technical-specification.md ├── implementation-report.md
 │   ├── test-evidence-report.md    └── audit-report.md
@@ -35,20 +31,29 @@ perfeccity-app-engineering/
 └── VALIDATION.md                 # validation results, activation demo, limitations, final report
 ```
 
+The five agents are registered at project level, outside the skill folder:
+
+```
+.claude/agents/
+├── architecture-guardian.md      ├── backend-engineer.md
+├── frontend-engineer.md          ├── qa-engineer.md
+└── independent-auditor.md
+```
+
 ## Verify installation
 
 1. **Files present** — the tree above exists under `.claude/skills/perfeccity-app-engineering/`.
 2. **Skill is discovered** — start a Claude Code session in the repo and ask something in scope (e.g. *"Add a field to the Product SKU and expose it in the API"*). The skill should engage and apply the governance framing. List available skills to confirm `perfeccity-app-engineering` appears.
-3. **Frontmatter valid** — `SKILL.md` and each `agents/*.md` begin with a well-formed YAML frontmatter block (`name`, `description`; agents also `tools`, `model`).
+3. **Frontmatter valid** — `SKILL.md` and each `.claude/agents/*.md` begin with a well-formed YAML frontmatter block (`name`, `description`; agents also `tools`, `model`).
 
 ## Notes on scope & activation
 
-- **Agents:** Claude Code registers subagents from `.claude/agents/` (project/user) or a plugin's `agents/`; this repo's `.claude/` currently has no `agents/` directory, and a `skills/<name>/agents/` path is not a documented auto-registration location. Treat these `agents/*.md` as **role briefs** the skill loads and runs inline. To make them invokable subagents, copy them to `.claude/agents/` or package the skill as a plugin (a layout change needing separate authorization). The external reviewer should confirm the behavior on the installed version. See VALIDATION.md "Known limitations".
+- **Agents:** Claude Code registers project agents from `.claude/agents/`, not from a folder inside a skill. Agent registration is separate from the skill being available, so check both in a new session. Those with Bash and no Write or Edit tool (`architecture-guardian`, `independent-auditor`) are instructed to be read-only; Bash means this is not a technical lock.
 - **Progressive disclosure:** `SKILL.md`'s `description` is the activation hook; the body routes to `references/*` on demand so context stays small.
 
 ## Alternative placements
 
-- **User-level** (`~/.claude/skills/perfeccity-app-engineering/`): active across all your sessions on this machine, independent of this repo's version control. Copy the same tree there.
+- **User-level** (`~/.claude/skills/perfeccity-app-engineering/`): active across all your sessions on this machine, independent of this repo's version control. Copy the same tree there, and the five agent files to `~/.claude/agents/`.
 - **Scratchpad staging** (as built): `…/scratchpad/perfeccity-app-engineering-skill-2026-12-15/stage/perfeccity-app-engineering/`. Durable only until the scratchpad is cleared — copy it into one of the above to keep it.
 
 ## Governance

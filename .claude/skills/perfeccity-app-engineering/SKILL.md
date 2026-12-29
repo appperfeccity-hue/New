@@ -129,4 +129,6 @@ The only other skill in this repository is `babylonjs-engine`. Do not rely on a 
 | Git governance | `references/git-governance.md` | Any VCS action |
 | Evidence management | `references/evidence-management.md` | Traceability / conflicts / frozen evidence |
 
-Agents: `agents/` · Templates: `templates/` · Acceptance evals: `evals/` · Install: `INSTALL.md` · Validation & limitations: `VALIDATION.md`.
+Agents: `.claude/agents/` (five, in the repository root folder, not in this skill). Those with Bash and no Write or Edit tool (`architecture-guardian`, `independent-auditor`) are instructed to be read-only; Bash means this is not a technical lock.
+
+Templates: `templates/` · Acceptance evals: `evals/` · Install: `INSTALL.md` · Validation & limitations: `VALIDATION.md`.
