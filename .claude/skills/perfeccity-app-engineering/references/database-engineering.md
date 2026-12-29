@@ -1,21 +1,12 @@
 # Database Engineering
 
-PostgreSQL 16, Flyway migrations, one database for the whole modular monolith. Companion skills: `postgres-pro`, `ecc:postgres-patterns`, `ecc:database-migrations`.
+PostgreSQL 16, Flyway migrations, one database for the whole modular monolith.
 
 ## One database, module-owned schemas
 
-Migrations in the project's Flyway location. Current applied baseline (confirm against the tree):
+Each module owns one schema: `product`, `design`, `project`, `tps`, `security`. No foreign key or migration crosses a schema.
 
-| Migration | Scope |
-|---|---|
-| `V1__security_schema.sql` | security |
-| `V2__product_schema.sql` | product |
-| `V3__design_schema.sql` | design |
-| `V4__project_schema.sql` | project |
-| `V5__tps_schema.sql` | tps |
-| `V6__tps_remove_duplicated_association.sql` | tps fix |
-
-> A higher-numbered migration you may have seen in a *patch* or a *provisional* package is **not** in the repository unless it appears in the Flyway directory at the current commit. Do not assume `V7+` exists or describe it as applied.
+Migrations V1 to V14 are on the main branch. `docs/data-model/README.md` lists the tables and what each migration added. Check the Flyway folder for the next free number; do not assume it, and do not describe a migration from an unmerged branch as applied.
 
 ## Migration rules
 

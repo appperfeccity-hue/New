@@ -1,6 +1,6 @@
 # Test Engineering
 
-Specification-driven and test-driven. Companion skills: `test-master`, `ecc:springboot-tdd`, `ecc:react-testing`, `playwright-expert`, `ecc:tdd-workflow`.
+Specification-driven and test-driven.
 
 ## The test-first loop (every material feature)
 
@@ -16,7 +16,7 @@ Specification-driven and test-driven. Companion skills: `test-master`, `ecc:spri
 
 A test that only asserts "the endpoint returns 200" is insufficient. For WallCraft, give particular attention to:
 
-- **Consultant placement immutability** — assert that create/delete/move/rotate/rearrange/re-SKU/re-variant/re-coordinate/re-annotate on authored placements is **rejected** across API, service, and persistence; and that Wall/Layout/Zone geometry edits are **allowed**. (Negative + positive.)
+- **Consultant placement immutability** — assert that create/delete/move/rotate/rearrange/re-SKU/re-variant/re-coordinate/re-annotate on authored placements is **rejected** across API, service, and persistence; and that entering the customer's wall size, and zone sizes within the limits, is **allowed**. (Negative + positive.)
 - **Product role identification** — assert role/classification is read from the persisted attribute, not inferred; assert a consistency constraint **rejects** a bad combination but does **not** backfill another attribute; assert role-lock behavior.
 - **Reference BOM & Actual BOM invariants** — same applicable structural invariants on both; distinct owners; no product-role column.
 - **Actual BOM lifecycle** — PREPARE→VALIDATE→APPROVE→PROTECT; TPS rejected unless protected.
@@ -27,7 +27,7 @@ A test that only asserts "the endpoint returns 200" is insufficient. For WallCra
 
 ## How to run (confirm real commands against the project first)
 
-- Backend: Maven wrapper with Testcontainers, e.g. `./mvnw -q verify` or `./mvnw -q -pl <module> verify`. Use a real Postgres via Testcontainers; do not fake persistence.
+- Backend: `mvn -f backend/pom.xml verify` (needs JDK 21 and Docker). Use a real Postgres via Testcontainers; do not fake persistence.
 - Frontend: the scripts defined in `frontend/package.json` — `dev`, `build`, `preview`, `test` (no separate `typecheck`/`lint` scripts at this commit); Playwright for E2E with pre-installed Chromium, `--trace off` unless debugging.
 - Babylon: the `@wallcraft/babylon-core` test scripts; headless Chromium for render checks.
 - For investigation/audit tasks, run in a **disposable copy** and modify no tracked source.

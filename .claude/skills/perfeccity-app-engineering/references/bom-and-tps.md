@@ -1,6 +1,6 @@
 # BOM & TPS Contracts
 
-Authoritative: `docs/contracts/bom-placement-consistency-stage-3b-supplement.md`, `docs/decisions/stage-3b-bom-placement-rule-a-decision-record.md`, `docs/decisions/gd-3-q17-a08-product-snapshot-and-tps-regeneration-decision-record.md`, `docs/decisions/q-6-protection-time-revalidation-decision-record.md`. Module: `bomcalculation` (capability), `tps` (capability), with ownership anchored in `design` and `project`.
+Sources: `docs/implementation/step-5-quotation-and-tps.md`, `docs/decisions/engineering-decisions.md` (OD-Q33, OD-C12). Modules: `bomcalculation` and `tps` (capabilities); ownership stays in `design` and `project`.
 
 ## Exactly two BOM authorities
 
@@ -18,10 +18,18 @@ PREPARE → VALIDATE → APPROVE → PROTECT
 ```
 
 - Only a **protected** Actual BOM is eligible for TPS generation.
-- Protection-time **revalidation** behavior: `q-6-protection-time-revalidation-decision-record.md`.
-- Product snapshot & TPS regeneration behavior: `gd-3-q17-a08-…`. Read it before changing snapshot or regeneration logic — it governs what a regenerate does to snapshots.
+- The check before approval, and the product details frozen at protection: `docs/implementation/` steps 4 and 5. Read them before changing snapshot or regeneration logic.
 
 Never short-circuit the gate: generating TPS from an unprotected Actual BOM must be **rejected** (Eval Scenario E).
+
+## Approved BOM list
+
+| Term | Meaning | Where |
+|---|---|---|
+| Approved BOM list | Product codes, names and typed quantities of an approved Actual BOM. No prices. The API path is still `quotation-list` | Application |
+| Commercial quotation | The priced offer the customer accepts | Outside |
+
+The application stores only the confirmation that the quotation was accepted and the payment verified.
 
 ## TPS — technical planning document
 
@@ -32,7 +40,7 @@ Never short-circuit the gate: generating TPS from an unprotected Actual BOM must
   - TPS must **not** become another Project authority.
 - Keep these **concerns distinct** — do not merge them. Verify actual method names against the code before relying; at this commit the TPS module exposes `generate(...)` and an internal `assemble(...)`:
   - **generation** — produce a TPS from a protected Actual BOM (`TpsGenerationApi.generate`).
-  - **regeneration** — per the snapshot/regeneration decision (`gd-3-q17-a08` / Q-17).
+  - **regeneration** — print the TPS again from the same protected BOM (`docs/implementation/step-5-quotation-and-tps.md`).
   - **association** — associate a TPS with a project and record history (Project-owned).
 - **Official document title** (constant `TpsGenerationApi.OFFICIAL_TITLE`): "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION". Hard requirement: the title must **retain** the clause "NOT A COMMERCIAL QUOTATION" and TPS must carry no commercial-quotation functionality. Do not soften, translate away, or omit it.
 - **No commercial quotation functionality in TPS.** No pricing-as-quote, no customer-facing price totals presented as an offer, no order/quote conversion. If someone asks for quotation features in TPS, reject and escalate — that is a new authority/domain, not a TPS enhancement.

@@ -2,6 +2,8 @@
 
 WallCraft OS is a **contract-driven modular monolith**. It is one Spring Boot application made of seven Spring Modulith application modules. Modules talk to each other only through their `api` named interfaces. Spring Modulith verifies the dependency graph on every build (`ArchitectureTest`).
 
+Arrows in this diagram show software dependencies: the module at the tail calls the module at the head. Business information flows Product → Design → Project → Actual BOM → TPS. That flow does not permit a dependency.
+
 ```
                     ┌──────────────┐
                     │   project    │  Project Truth (Consultant)
@@ -21,13 +23,15 @@ WallCraft OS is a **contract-driven modular monolith**. It is one Spring Boot ap
 
 | Module | Owns | Allowed dependencies |
 |---|---|---|
-| `product` | SKU master, identity masters, CPD registry, permitted classifications | infrastructure::api |
+| `product` | SKU master, identity masters, the code that loads the parameter dictionary, permitted classifications | infrastructure::api |
 | `design` | Design templates, layouts, DCEL geometry, zones, placements, Reference BOM, publication | product, bomcalculation, infrastructure ::api |
-| `project` | Project configuration, site dimensions, finishes, adaptations, Actual BOM lifecycle, TPS association | product, design, bomcalculation, tps, infrastructure ::api |
+| `project` | Project configuration, customer wall and zone sizes, chosen colours, adaptations, Actual BOM lifecycle, TPS association | product, design, bomcalculation, tps, infrastructure ::api |
 | `bomcalculation` | Stateless BOM rule validation, totals, variance | infrastructure::api |
 | `tps` | TPS request validation, PDF assembly and storage | infrastructure::api |
 | `security` | Users, roles, HTTP Basic, access matrix | — |
 | `infrastructure` | Object storage (filesystem / S3), PDF rendering, SPA forwarding, correlation IDs | — |
+
+The parameter dictionary (G3) is an independent contract and has not been supplied. Who owns each parameter's definition, value and storage stays open.
 
 Each module's internal layout follows the structure specification (`api/`, `internal/<capability>/`, `internal/persistence/`, `internal/service/`, `internal/web/`).
 
@@ -38,7 +42,7 @@ Each module has its own PostgreSQL schema: `product`, `design`, `project`, `tps`
 1. **Product Truth.** Admins create SKUs. A SKU ID is `FAMILY-CATEGORY-PROFILE-VARIANT` and is never reused. Deleting a SKU retires it. Identity attributes are immutable, enforced both in the service and by a database trigger.
 2. **Design Truth.** A Designer sizes each layout and uploads a DXF, then selects the dividing entities. The geometry engine builds a validated DCEL, and its bounded faces become zones (1 to 5 per layout). Placements and the Reference BOM are validated against product data and the BOM rules. Publishing freezes the design and gives it a publication reference `{designId}-P{n}`.
 3. **Project Truth.** A Consultant creates a project from a published design, which snapshots its layouts, zones and placements. The Consultant then:
-   - records site dimensions, variant swaps (same profile only) and adaptations;
+   - enters the customer's wall, sets zone sizes within the published limits, chooses offered colours, leaves out optional furniture and records adaptations;
    - takes the Actual BOM through `PREPARED → VALIDATED → APPROVED → PROTECTED`.
 4. **TPS.** Only a protected Actual BOM may be sent to the TPS module. The module renders an immutable PDF that contains no prices, stores it, and records it against the project.
 

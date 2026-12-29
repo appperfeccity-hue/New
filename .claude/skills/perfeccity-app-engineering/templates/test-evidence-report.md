@@ -8,7 +8,7 @@
 ## 1. Commands run (verbatim)
 ```
 # e.g.
-./mvnw -q -pl product verify
+mvn -f backend/pom.xml verify
 npm run -w @wallcraft/frontend test
 ```
 

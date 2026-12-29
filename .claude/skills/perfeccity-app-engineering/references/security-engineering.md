@@ -1,6 +1,6 @@
 # Security Engineering
 
-Module: `security` (`security/api`, `security/internal`). Companion skills: `ecc:springboot-security`, `security-reviewer`, `hunt-springboot` (for reviewing the app's own exposure, white-box, read-only).
+Module: `security` (`security/api`, `security/internal`).
 
 ## Authentication & authorization
 
@@ -13,7 +13,7 @@ Module: `security` (`security/api`, `security/internal`). Companion skills: `ecc
 - Validate and bound all input at the backend; never rely on the frontend for security.
 - No secrets in code, migrations, logs, or committed files. Keep credentials in the environment/secret store.
 - Follow least privilege for DB roles and object-storage access (`infrastructure`).
-- Be careful with Spring Boot exposure: do not expose sensitive Actuator endpoints (`env`, `heapdump`, `shutdown`, etc.) publicly; keep management endpoints locked down. (If reviewing the app's exposure, `hunt-springboot` enumerates these — white-box, against a disposable local copy only.)
+- Be careful with Spring Boot exposure: do not expose sensitive Actuator endpoints (`env`, `heapdump`, `shutdown`, etc.) publicly; keep management endpoints locked down. Review exposure only against a disposable local copy.
 
 ## Privacy
 

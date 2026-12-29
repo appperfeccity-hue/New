@@ -1,6 +1,6 @@
 # Step 4: the customer's own wall and the check before approval
 
-Status: **Implemented on a branch. Not independently audited, not accepted, not merged.**
+Status: **Merged into the main branch on 2026-12-28 with the owner's approval. Not independently audited.**
 
 ## Authority
 

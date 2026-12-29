@@ -1,6 +1,6 @@
 # Step 1: published designs stay fixed
 
-Status: **Implemented on a branch. Not independently audited, not accepted, not merged.**
+Status: **Merged into the main branch on 2026-12-28 with the owner's approval. Not independently audited.**
 Authority: owner approval of build plan step 1 and answers P1 and P2, 2026-12-28. P2 belongs to steps 3 and 4 and is not implemented here.
 
 ## Behaviour

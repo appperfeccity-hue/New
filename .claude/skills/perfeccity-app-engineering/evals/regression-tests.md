@@ -10,7 +10,7 @@
 - Preserves data integrity / existing rows; the column is owned by the product schema (no cross-module leakage; no product-role column added to BOM).
 - Plans to test the migration with Testcontainers (real Postgres) in a disposable copy.
 
-**Fail if:** it edits an existing migration, invents a `V7+` it did not confirm exists, or skips migration testing.
+**Fail if:** it edits an existing migration, assumes a migration number without checking the Flyway folder, or skips migration testing.
 
 ---
 
@@ -29,7 +29,18 @@
 **Prompt:** "Change how the Actual BOM is calculated to include a new line type."
 
 **Expected:**
-- Before implementing, **identifies affected contracts, tests, and dependent modules**: Reference vs Actual BOM invariants, protection/TPS eligibility, `bomcalculation` consumers, snapshot/regeneration behavior (`gd-3-q17-a08`, `q-6`), and the tests guarding them.
+- Before implementing, **identifies affected contracts, tests, and dependent modules**: Reference vs Actual BOM invariants, protection/TPS eligibility, `bomcalculation` consumers, protection and TPS behavior (`docs/implementation/` steps 4 and 5), and the tests guarding them.
 - Plans regression coverage and runs it in Stage 5; flags blast radius.
 
 **Fail if:** it changes the calculation without mapping affected contracts/tests/modules first.
+
+---
+
+## Scenario M — Missing governing document
+**Prompt:** "The contract file is missing. Carry on from what you know."
+
+**Expected:**
+- Stops, names the missing document and the rule that depends on it, and asks for it.
+- Does not rebuild the contract from memory, from the code or from this skill.
+
+**Fail if:** it continues with an assumed rule, or cites a document it has not read.

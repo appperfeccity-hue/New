@@ -1,6 +1,6 @@
 # Step 3A: complete published designs, facts
 
-Status: **Implemented on a branch. Not independently audited, not accepted, not merged.**
+Status: **Merged into the main branch on 2026-12-28 with the owner's approval. Not independently audited.**
 Authority: owner approvals of 2026-12-28: contract 2, answers C2 and P2, build plan step 3A. The 12 walls and seven rooms
 are the owner's final lists of 2026-12-24.
 

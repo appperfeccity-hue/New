@@ -1,10 +1,10 @@
 ---
 name: perfeccity-app-engineering
-description: Use when building, changing, testing, auditing, or releasing any part of the Perfeccity application or its WallCraft OS platform (Java 21 / Spring Boot 3.5 / Spring Modulith backend, React 19 / TypeScript frontend, Babylon.js via @wallcraft/babylon-core, PostgreSQL 16 / Flyway). Invoke for backend or frontend features, schema or migration work, Product/Design/Project Truth changes, Reference or Actual BOM and TPS work, geometry and rendering, security and authorization, test design, independent audit, bug fixes, refactors, and release preparation. This skill enforces the approved WallCraft OS architecture and business rules; it must prevent architectural drift, not merely generate code.
+description: Use when building, changing, testing, auditing, or releasing any part of the Perfeccity application or its WallCraft OS platform (Java 21 / Spring Boot 3.5 / Spring Modulith backend, React 19 / TypeScript frontend, Babylon.js via @wallcraft/babylon-core, PostgreSQL 16 / Flyway). Invoke for backend or frontend features, schema or migration work, Product/Design/Project Truth changes, Reference or Actual BOM and TPS work, geometry and rendering, security and authorization, test design, independent audit, bug fixes, refactors, and release preparation. This skill explains the approved WallCraft OS architecture and business rules so that work stays within them. It is guidance and cannot block an action.
 license: MIT
 metadata:
   author: Perfeccity WallCraft OS — Governance Owner
-  version: "1.1.0"
+  version: "1.2.0"
   domain: application-engineering
   triggers: Perfeccity, WallCraft OS, Product Truth, Design Truth, Project Truth, placement immutability, Reference BOM, Actual BOM, TPS, Spring Modulith, Babylon.js, Flyway, product role, SKU, geometry
   role: orchestrator
@@ -88,13 +88,13 @@ Track each change against these distinct states. One never implies the next:
 
 ## The hard invariants (never weaken these, for any reason, including "frontend convenience")
 
-These are enforced in **frontend, backend, and persistence** layers. Full detail in the references; the irreducible list:
+The application must uphold these in the frontend, in the backend and, where a migration provides it, in the database. Check which layer enforces a rule before you claim it. Placement columns are non-updatable in the Java mapping, but no database trigger protects them. Full detail in the references; the irreducible list:
 
 1. **One Fact → One Authoritative Owner → Many Controlled Consumers.** Product Truth ≠ Design Truth ≠ Project Truth. No second product master; no duplicated authority; no consultant-authored reusable designs. (`architecture-contract`, `product-truth`, `design-truth`, `project-truth`.)
-2. **Consultant placement immutability.** Consultants may change actual Wall/Layout/Zone measurements and geometry. They must **not** create, delete, move, reposition, rotate, rearrange, re-SKU, re-variant, re-coordinate, or re-annotate Designer-authored placements. A selected variant is not permission to replace an authored variant. Geometry customization and placement modification are separate operations. (`project-truth`.)
+2. **Consultant placement immutability.** Consultants may enter the customer's wall size and change zone sizes within the published limits. The layout follows the wall and is never typed. They must **not** create, delete, move, reposition, rotate, rearrange, re-SKU, re-variant, re-coordinate, or re-annotate Designer-authored placements. A selected variant is not permission to replace an authored variant. Geometry customization and placement modification are separate operations. (`project-truth`.)
 3. **Two BOM authorities only** — Reference BOM (Design Truth, Designer-authored) and Actual BOM (Project Truth). No additional BOM types. Actual BOM follows **PREPARE → VALIDATE → APPROVE → PROTECT**; only a *protected* Actual BOM is eligible for TPS. (`bom-and-tps`.)
-4. **TPS is a technical planning document.** Its official title (constant `TpsGenerationApi.OFFICIAL_TITLE`) is "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION"; the hard rule is that the title must **retain** "NOT A COMMERCIAL QUOTATION" and TPS must carry no commercial-quotation functionality. Generation, regeneration (per `gd-3-q17-a08` / Q-17) and association (Project-owned history) stay distinct concerns — the code exposes `generate(...)`; verify actual method names before relying. TPS must not become a second Project authority. (`bom-and-tps`.)
-5. **Product Role independence.** The canonical Product Role (PANEL / SUPPORTING_PRODUCT) and BOM classification are Product Truth attributes. They are never derived or inferred from family, category, profile, variant, name, installation-product flag, visibility, or naming. Consistency checks may *reject* a combination; they must never *fill in or change* another attribute. **At the current commit this is contract-approved (rev10) but NOT implemented / NOT AUTHORIZED; the guardrail governs if/when it is implemented.** (`product-truth`, and the live `g2-amendment-primary-product-role` contract.)
+4. **TPS is a technical planning document.** Its official title (constant `TpsGenerationApi.OFFICIAL_TITLE`) is "TECHNICAL PRODUCTION SPECIFICATION — NOT A COMMERCIAL QUOTATION"; the hard rule is that the title must **retain** "NOT A COMMERCIAL QUOTATION" and TPS must carry no commercial-quotation functionality. Generation, regeneration and association (Project-owned history) stay distinct concerns — the code exposes `generate(...)`; verify actual method names before relying. TPS must not become a second Project authority. (`bom-and-tps`.)
+5. **Product Role independence.** The canonical Product Role (PANEL / SUPPORTING_PRODUCT) and BOM classification are Product Truth attributes. They are never derived or inferred from family, category, profile, variant, name, installation-product flag, visibility, or naming. Consistency checks may *reject* a combination; they must never *fill in or change* another attribute. Implemented and merged since migration V8. (`product-truth`.)
 6. **Modular monolith.** One backend application, one PostgreSQL database, explicit Spring Modulith module boundaries (`api/` public, `internal/` private), contract-driven integration. Microservice decomposition is an architecture redesign requiring explicit governance approval, never an incidental refactor. (`module-boundaries`. Eval Scenario F.)
 7. **No heuristics as a substitute for canonical Product Truth.** Never use SKU prefixes, category names, or temporary heuristics in place of canonical attributes.
 
@@ -107,6 +107,8 @@ These are enforced in **frontend, backend, and persistence** layers. Full detail
 - Never modify frozen evidence packages or approved governance documents without explicit authorization.
 
 ## Reference guide (progressive disclosure — load on demand)
+
+The only other skill in this repository is `babylonjs-engine`. Do not rely on a skill that is not listed in the session.
 
 | Topic | Reference | Load when |
 |---|---|---|

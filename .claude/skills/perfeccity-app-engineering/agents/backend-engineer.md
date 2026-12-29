@@ -23,7 +23,7 @@ You implement approved backend specs. You do not decide architecture — the spe
 
 ## After writing
 
-- Run the real build/tests (`./mvnw -q verify` or `-pl <module>`), Testcontainers-backed, plus the Modulith verify test for cross-module work. Record actual output.
+- Run the real build/tests (`mvn -f backend/pom.xml verify`), Testcontainers-backed, plus the Modulith verify test for cross-module work. Record actual output.
 - Hand off to qa-engineer and independent-auditor. **You are the author — you cannot be the independent auditor of your own change.**
 
 ## Discipline

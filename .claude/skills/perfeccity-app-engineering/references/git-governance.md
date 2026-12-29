@@ -1,6 +1,6 @@
 # Git & Execution Safety
 
-Companion skill: `ecc:git-workflow`. These rules are stricter than a default workflow because WallCraft work is governed.
+These rules are stricter than a default workflow because WallCraft work is governed.
 
 ## Before any change
 

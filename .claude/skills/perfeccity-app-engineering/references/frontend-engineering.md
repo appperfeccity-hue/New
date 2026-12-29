@@ -1,15 +1,15 @@
 # Frontend Engineering
 
-Stack: React 19, TypeScript (`@wallcraft/frontend`), consuming the backend REST API and `@wallcraft/babylon-core` for 3D. Companion skills: `react-expert`/`ecc:react-patterns`, `typescript-pro`. Load them for mechanics.
+Stack: React 19, TypeScript (`@wallcraft/frontend`), consuming the backend REST API and `@wallcraft/babylon-core` for 3D.
 
 ## The governing principle: the UI never owns a business rule
 
-The frontend is a **controlled consumer**. Every invariant in `architecture-contract.md` is also enforced server-side and in persistence; the frontend guard is an *additional* layer for UX, never the only line of defense and never a place to weaken a rule.
+The frontend is a **controlled consumer**. Every invariant in `architecture-contract.md` must also be upheld by the backend and, where a migration provides it, in the database; the frontend guard is an *additional* layer for UX, never the only line of defense and never a place to weaken a rule.
 
 ## Placement immutability in the UI (invariant 2)
 
 - Do **not** expose affordances that create, delete, move, rotate, rearrange, re-SKU, re-variant, re-coordinate, or re-annotate Designer-authored placements in a Project/Consultant context.
-- **Do** expose editing of actual Wall / Layout / Zone measurements and geometry (allowed Consultant operations) — as a **separate** interaction from anything placement-related.
+- **Do** expose entry of the customer's wall size and of zone sizes within the published limits (allowed Consultant operations; a layout size is never typed) — as a **separate** interaction from anything placement-related.
 - Do not make placements draggable "because it's easier," and do not treat a variant picker as a placement editor. A selected variant is not permission to replace an authored variant.
 - If a product request says "let the consultant move the panel," treat it as a rule conflict: refuse the unauthorized behavior, cite `project-truth.md`, and offer the geometry-editing path instead (Eval Scenario A).
 
@@ -22,7 +22,7 @@ The frontend is a **controlled consumer**. Every invariant in `architecture-cont
 ## Workspace & conventions
 
 - Follow existing `@wallcraft/frontend` structure, component patterns, and API-client conventions. Inspect neighboring components before adding new ones.
-- Accessibility and performance per `react-expert`/accessibility skills, but never at the cost of an invariant.
+- Improve accessibility and performance, but never at the cost of an invariant.
 
 ## Verify (Stage 5)
 

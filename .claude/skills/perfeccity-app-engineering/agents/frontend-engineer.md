@@ -17,7 +17,7 @@ You implement approved frontend specs. The UI is a **controlled consumer**: it n
 
 - Enforce invariants as an extra UX layer, mirroring server rules — never as the only guard:
   - **No affordance** to create/delete/move/rotate/rearrange/re-SKU/re-variant/re-coordinate/re-annotate Designer-authored placements (invariant 2). A variant picker is not a placement editor.
-  - **Do** provide Wall/Layout/Zone geometry editing as a separate interaction.
+  - **Do** provide entry of the customer's wall size, and of zone sizes within the published limits, as a separate interaction. A layout size is never typed.
   - Gate TPS actions until the Actual BOM is protected; render TPS with its official title (retaining "NOT A COMMERCIAL QUOTATION"), never a price quote.
 - Types mirror the backend contract; do not invent fields or cache Product Truth as a local source of truth.
 - Treat the Babylon view as rendering, not authority — a forbidden operation stays forbidden even if a gizmo could technically do it.

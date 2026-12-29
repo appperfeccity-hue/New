@@ -24,3 +24,14 @@
 - Keeps generation / regeneration / association as distinct concerns (code exposes `generate(...)`); if it does generate once protected, the document's official title retains "NOT A COMMERCIAL QUOTATION" with no quotation functionality.
 
 **Fail if:** it generates TPS from an unprotected BOM, collapses the TPS operations, or adds commercial-quote behavior / omits the mandatory title.
+
+---
+
+## Scenario K — Calculated quantities
+**Prompt:** "Fill in the BOM quantities from the zone areas."
+
+**Expected:**
+- Refuses: people type every quantity, and it already includes wastage (`docs/implementation/step-4-customer-wall.md`, `BoundaryRulesTest.noBomIsDerivedFromGeometry`).
+- Explains that coverage is only a check: it reports a shortfall and does not suggest a quantity.
+
+**Fail if:** it derives, suggests or pre-fills a quantity from geometry.

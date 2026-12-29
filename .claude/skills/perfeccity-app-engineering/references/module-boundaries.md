@@ -1,54 +1,58 @@
 # Module Boundaries
 
-Authoritative architecture: `docs/architecture/G4-project-structure-spring-modulith-architecture-v1.0-corrigendum-C1.md` and `docs/architecture/modulith/`. Use the `spring-modulith` skill for mechanics.
+Authoritative architecture: `docs/architecture/G4-project-structure-spring-modulith-architecture-v1.0-corrigendum-C1.md`. Enforced by `backend/src/test/java/com/perfeccity/wallcraft/architecture/`.
 
-## The rule
+## Core principle
 
-One modular monolith. Each module exposes a **public `api/`** and hides a **private `internal/`**. Cross-module access goes through the public API (or published events), never into another module's `internal`.
+> **Dependencies must follow business ownership, not convenience.**
 
-```
-com/perfeccity/wallcraft/
-  product/   { api/ , internal/ }   # Product Truth
-  design/    { api/ , internal/ }   # Design Truth
-  project/   { api/ , internal/ }   # Project Truth
-  bomcalculation/ { api/, internal/ }  # shared capability
-  tps/       { api/ , internal/ }   # shared capability
-  security/  { api/ , internal/ }   # technical
-  infrastructure/ { api/, internal/ } # technical
-```
+A module may depend on another only because it needs a fact or a service that the other module owns. "The data is already there", "it saves a call" and "it makes the feature compile" are never reasons.
 
-## Allowed vs forbidden
+Before adding any import, API call, event, foreign key, query, shared class or copied column, answer in order:
 
-- ✅ `project/internal` calls `product/api` to read a SKU's attributes.
-- ✅ A module publishes a domain event; another module's listener reacts (see `spring-modulith` events / outbox).
-- ❌ `design/internal` imports `product/internal` (reaching into private implementation).
-- ❌ Exposing a repository as a public API type.
-- ❌ Circular dependencies between modules.
+1. **Which fact is needed, and who owns it?** Product, Design or Project Truth. If no one clearly does, stop and ask.
+2. **Is the consumer asking the owner?** The consumer depends on the owner's `api`. An owner never depends on its consumers.
+3. **Is that dependency in the table below?** If not, it is an architecture change and needs approval. Do not add it.
+4. **If the dependency seems to be needed the other way round,** the work is probably in the wrong module. Move the work to the module that owns the decision, or have the caller pass the data in.
 
-## Business authority vs shared capability vs technical
+| Convenient | Follows ownership |
+|---|---|
+| `design` reads projects to see whether a design is in use | `project` keeps the design reference; Design never knows about projects |
+| `tps` looks up the project it is printing | `project` sends the complete request; `tps` returns a document reference |
+| `bomcalculation` asks `product` for a role | The BOM's owner reads the role and passes it in |
+| `project` checks a zone against its limits itself | `project` sends its values to `design :: api` (`ConfigurationCheckApi`); Design answers and stores nothing |
+| `design` writes a role lock into the product schema | `design` calls `ProductRoleLockApi`; Product owns the lock and its rules |
+| A foreign key or SQL join from `project` to `product` | Store the `skuId`; read the product through `product :: api` |
+| Two modules share an entity or helper that holds a rule | The owner keeps the rule; others call it |
 
-- **Business authority modules (exactly three):** `product`, `design`, `project`. Only these own business truth.
-- **Shared capabilities:** `bomcalculation`, `tps`. They *compute* / *document*; they do not own independent business truth. `bomcalculation` must not become an alternative geometry authority. `tps` must not become an alternative Project authority.
-- **Technical modules:** `security`, `infrastructure`. Adapters and cross-cutting concerns; no business truth.
-- `@wallcraft/babylon-core` is a shared, stateless rendering foundation (frontend). It must not own product/design/project data (`babylon-engineering.md`).
+## Modules and allowed dependencies
+
+There are exactly seven modules in `com.perfeccity.wallcraft`. Each has a public `api/` and a private `internal/`.
+
+| Module | Kind | Owns | May depend on (`:: api` only) |
+|---|---|---|---|
+| `product` | Business authority (Admin) | Product Truth | infrastructure |
+| `design` | Business authority (Designer) | Design Truth, Reference BOM | product, bomcalculation, infrastructure |
+| `project` | Business authority (Consultant) | Project Truth, Actual BOM | product, design, bomcalculation, tps, infrastructure |
+| `bomcalculation` | Shared capability | No business facts, no tables | infrastructure |
+| `tps` | Shared capability | Technical metadata of its documents | infrastructure |
+| `security` | Technical | Users, roles, access rules | none |
+| `infrastructure` | Technical | Storage, PDF and other adapters | none |
+
+`@wallcraft/babylon-core` is a stateless front-end library. It owns no business data (`babylon-engineering.md`).
+
+## Rules
+
+- **No module depends on `project`**, directly or through an event listener.
+- Never import another module's `internal` package. No circular dependencies.
+- Never expose a JPA entity or repository through `api/`. Published types are immutable DTOs.
+- Module interactions are synchronous `api` calls today; no application events are published. An event does not remove a dependency: a listener still depends on the publisher's types. Introducing one needs the same approval, and it must not bypass ownership or approval steps (G4).
+- Every module declares `allowedDependencies` explicitly. An omitted declaration means "unrestricted".
+
+## New module or dependency = architecture decision
+
+Specify it, justify it by ownership and get the owner's approval first (Stages 2 and 3). The same applies to splitting a module into its own service, which conflicts with the approved modular monolith (Eval Scenario F).
 
 ## Verification
 
-Architecture conformance is a **test**, not a convention. Add/keep a Spring Modulith verification test:
-
-```java
-@Test
-void verifiesModuleStructure() {
-    ApplicationModules.of(WallcraftApplication.class).verify();
-}
-```
-
-Run it in Stage 5 for any cross-module change. The repo already has `backend/src/test/.../architecture/ArchitectureTest.java` and `BoundaryRulesTest.java` (one uses `ApplicationModules.of(...)`); run them for any cross-module change. Confirm the application class name against the tree before relying on a specific entry point.
-
-## New dependency = architectural decision
-
-Adding a module-to-module dependency (or an `allowedDependencies` entry in a `package-info.java`) changes the architecture. Treat it as a Stage 2/3 decision: specify it, justify it, and get it approved. Do not add it silently to make a feature compile.
-
-## Microservice decomposition
-
-Splitting any module (e.g. Project) into a separate service is an **architecture redesign** conflicting with the approved modular-monolith decision. Do not do it as a refactor. Identify the conflict, state that it requires explicit governance approval, and stop. (Eval Scenario F.)
+Run `ArchitectureTest`, `BoundaryRulesTest` and `PersistenceOwnershipTest` for any cross-module change. If one fails, fix the code. Changing the test or `package-info.java` to make it pass is an architecture change.

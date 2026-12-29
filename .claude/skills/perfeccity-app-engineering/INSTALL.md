@@ -30,7 +30,7 @@ perfeccity-app-engineering/
 ├── templates/                    # 4 workflow templates
 │   ├── technical-specification.md ├── implementation-report.md
 │   ├── test-evidence-report.md    └── audit-report.md
-├── evals/                        # 6 behavioral acceptance suites (scenarios A–J + activation)
+├── evals/                        # 6 behavioral acceptance suites (scenarios A–M + activation)
 ├── INSTALL.md                    # this file
 └── VALIDATION.md                 # validation results, activation demo, limitations, final report
 ```

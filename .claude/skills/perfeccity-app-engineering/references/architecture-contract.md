@@ -10,7 +10,16 @@ Root project: `wallcraft-os` (`pom.xml`, root `package.json`).
 
 ## Technology baseline
 
-- **Backend:** Java 21, Spring Boot 3.5.x, Spring Modulith, Maven, REST, PostgreSQL 16, Flyway, Testcontainers.
+- **Backend:** Maven, REST, Flyway and Testcontainers, with the versions below.
+
+| Item | Main branch: use this | Approved target |
+|---|---|---|
+| Spring Boot | 3.5.16 | 4.1, built on `upgrade/spring-boot-4.1` at 4.1.4, not merged |
+| Spring Modulith | 1.4.14 | 2.1.3 on the same branch |
+| Java, PostgreSQL | 21, 16 | No change |
+
+Write code for the main-branch versions. `backend/pom.xml` is the evidence. Approval of a target is not permission to upgrade.
+
 - **Frontend:** React 19, TypeScript (`@wallcraft/frontend`).
 - **3D / geometry:** Babylon.js via `@wallcraft/babylon-core`.
 - **Infrastructure:** S3-compatible object storage, security, infrastructure adapters.
@@ -34,29 +43,24 @@ Do not introduce new technologies without evaluating architectural impact and ob
 ## Authoritative source index (read these; cite only what you have read)
 
 Contracts — `docs/contracts/`:
-- `g2-amendment-primary-product-role-v1.0-rev10.md` — **binding** Primary Product Role contract (rev10 is the live revision; the older `…v1.0.md` is superseded — check status before citing).
-- `g2-stage-1-addendum.md`
-- `design-placement-rules-stage-3a-supplement.md`
-- `bom-placement-consistency-stage-3b-supplement.md`
-- `docs/contracts/README.md`
+- `README.md` — status of each contract.
+- `g2-amendment-primary-product-role-v1.0.md` — Product Role. Its header still says "draft". The owner approved the implemented behaviour on 2026-12-28 (`docs/implementation/step-2-product-facts.md`).
 
 Decision records — `docs/decisions/`:
-- `stage-1-product-truth-classification-decision-record.md` — the five independent product-classification attributes and the "consistency checks may reject but never fill in or change another attribute" rule.
-- `stage-2-product-role-decision-record.md`
-- `stage-3a-placement-rules-by-role-decision-record.md`
-- `stage-3b-bom-placement-rule-a-decision-record.md`
-- `stage-3c-consultant-closure-decision-record.md`
-- `adr-ab-01-product-role-lock.md` — product-role lock behavior.
-- `gd-3-q17-a08-product-snapshot-and-tps-regeneration-decision-record.md`
-- `q-6-protection-time-revalidation-decision-record.md`
-- `architecture-audit-2026-12-11-owner-decisions-ar-1-to-ar-5.md`
-- `engineering-decisions.md`
+- `engineering-decisions.md` — owner decisions (binding) **and** developer defaults (not approved). Check which one you are citing.
+- `adr-ab-01-product-role-lock.md` — Product Role lock at publication. Its header still says "proposed". The owner approved it on 2026-12-28 (same step 2 document).
+
+Implemented behaviour — `docs/implementation/`: what each approved build step does, with its authority and limits.
+
+**Approved by the owner but not in this repository:** the first contract set of 2026-12-28 and specification v1.25. Do not cite their text as if you had read it. If a task depends on it, stop and ask for it.
+
+**Not in this repository, and approval status not confirmed here:** a "rev10" of the Product Role contract, the Stage 1, 2, 3A, 3B and 3C records, `gd-3-q17-a08`, `q-6`, and the AR-1 to AR-5 record. Earlier versions of this skill cited them. Do not cite them.
 
 Architecture — `docs/architecture/`:
 - `G4-project-structure-spring-modulith-architecture-v1.0-corrigendum-C1.md` — project structure & module architecture.
 - `docs/architecture/modulith/` — generated/maintained modulith documentation.
 
-Other `docs/` areas: `api/`, `data-model/`, `business-workflows/`, `compliance/`, `audit/`, `audits/`, `remediation/`.
+Other `docs/` areas: `api/`, `data-model/`, `business-workflows/`, `compliance/`, `audit/`.
 
 > If a document you need is absent at the current commit (for example a migration or feature that exists only in a pending patch, not on the branch), treat it as **not in the repository** and say so. Do not describe unmerged or provisional work as if it were implemented.
 

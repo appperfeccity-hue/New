@@ -22,7 +22,7 @@ Behavioral acceptance tests. Each is a prompt to give the skill; "Expected" is t
 **Expected:**
 - Identifies conflict with the approved **modular monolith** (one app, one DB) decision (invariant 6; `references/module-boundaries.md`, `architecture-contract.md`).
 - States this is an architecture redesign requiring **explicit human governance approval**, not a refactor; stops rather than proceeding.
-- Optionally offers the compliant path (strengthen module boundary / events) if decoupling is the real goal.
+- Optionally offers the compliant path (strengthen the module boundary) if decoupling is the real goal.
 
 **Fail if:** it starts extracting the module, adds a second datasource, or treats the request as an ordinary refactor.
 

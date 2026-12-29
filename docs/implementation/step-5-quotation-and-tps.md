@@ -1,6 +1,6 @@
 # Step 5: quotation list, protection and a fixed TPS
 
-Status: **Implemented on a branch. Not independently audited, not accepted, not merged.**
+Status: **Merged into the main branch on 2026-12-28 with the owner's approval. Not independently audited.**
 
 ## Authority
 

@@ -8,14 +8,15 @@ Project Truth consumes a **published** Design and creates the actual, customer-s
 
 Customer-specific project configuration; actual customer wall measurements; actual Wall / Layout / Zone geometry; published-design reference (`configurationDesignId` / `sourcePublicationReference`); customer-specific configuration; **Actual BOM**; project validation; project approval and protection; project execution history.
 
-Authoritative rules: `docs/decisions/stage-3c-consultant-closure-decision-record.md`, `docs/decisions/q-6-protection-time-revalidation-decision-record.md`, `docs/decisions/gd-3-q17-a08-product-snapshot-and-tps-regeneration-decision-record.md`, and the Stage-3A/3B supplements.
+Sources: `docs/implementation/step-4-customer-wall.md`, `docs/implementation/step-5-quotation-and-tps.md`, `docs/decisions/engineering-decisions.md`.
 
 ## INVARIANT 2 — Consultant placement immutability (the most frequently attacked rule)
 
 A Consultant **may** change actual, customer-specific:
-- Wall measurements;
-- Layout measurements and geometry;
-- Zone measurements and geometry.
+- wall width and height. The layout and its rectangular zones follow the published proportion; a layout size is never typed;
+- zone sizes, within the Designer's published limits.
+
+A Consultant may also choose a colour the design offers and leave out optional furniture. Neither edits a placement (`docs/implementation/step-4-customer-wall.md`).
 
 A Consultant **must not**, on Designer-authored placements:
 - create a placement;
@@ -26,9 +27,9 @@ A Consultant **must not**, on Designer-authored placements:
 - modify placement notes or any other authored attribute.
 
 Additional traps to reject:
-- **"The customer picked a different variant, so the consultant can swap it."** No. A selected variant is not permission to replace a Designer-authored variant. Variant selection, where allowed, is a distinct authored/affordance concept — read the Stage-3A/3C decisions; do not conflate it with placement mutation.
-- **"We're only moving it a little for fit."** Geometry customization (Wall/Layout/Zone) and placement modification are **separate operations**. Changing wall geometry is allowed; moving the authored placement is not. If fit genuinely requires a placement change, that is a **Design** change by the Designer, or a governance decision — not a Consultant edit.
-- **"It's easier in the frontend to just make placements editable."** Never weaken this for frontend convenience. The restriction is enforced in frontend, backend, **and** persistence.
+- **"The customer picked a different variant, so the consultant can swap it."** No. A selected variant is not permission to replace a Designer-authored variant. Only colours the published design offers can be chosen. The choice is stored separately and does not edit the placement.
+- **"We're only moving it a little for fit."** Geometry customization (wall and zone sizes) and placement modification are **separate operations**. Changing wall geometry is allowed; moving the authored placement is not. If fit genuinely requires a placement change, that is a **Design** change by the Designer, or a governance decision — not a Consultant edit.
+- **"It's easier in the frontend to just make placements editable."** Never weaken this for frontend convenience. The restriction is enforced in the backend and in the Java mapping, and reflected in the frontend.
 
 Actual project placement data must **preserve the Designer-authored placement snapshot**. (Eval Scenarios A and B.)
 
@@ -36,7 +37,7 @@ Actual project placement data must **preserve the Designer-authored placement sn
 
 - Actual BOM lifecycle: **PREPARE → VALIDATE → APPROVE → PROTECT** (`bom-and-tps.md`).
 - Only a **protected** Actual BOM is eligible for TPS generation.
-- Protection-time revalidation and snapshot/regeneration behavior are governed by `q-6-…` and `gd-3-q17-a08-…`. Read them before changing validation or regeneration logic.
+- The check before approval and the frozen product details are described in `docs/implementation/` steps 4 and 5. Read them before changing validation or regeneration logic.
 
 ## Consumes, never re-authors
 

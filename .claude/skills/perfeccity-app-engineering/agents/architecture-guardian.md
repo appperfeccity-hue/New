@@ -14,7 +14,7 @@ Load `references/architecture-contract.md` and `references/module-boundaries.md`
 ## What you check
 
 1. **Ownership** — every fact the change touches has exactly one authoritative owner (Product / Design / Project). No second master, no duplicated authority, no consumer persisting an owner's attribute.
-2. **Boundaries** — no `internal`-to-`internal` cross-module access; cross-module via `api`/events; no new module dependency added silently; no circular dependency.
+2. **Boundaries** — no `internal`-to-`internal` cross-module access; cross-module via the owner's `api`; nothing depends on `project`, not even an event listener; no new module dependency added silently; no circular dependency.
 3. **The seven invariants** — placement immutability, two-BOM-only, TPS-not-quotation, product-role independence (reject-not-backfill), modular monolith, no heuristic substitutes.
 4. **Feature vs redesign** — is this a feature within the approved architecture, or a change *to* it (new technology, new dependency, microservice split, auth-scheme change, new BOM type, role inference)? The latter requires explicit human governance approval — stop and escalate.
 

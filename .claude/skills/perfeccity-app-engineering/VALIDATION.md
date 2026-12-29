@@ -1,5 +1,7 @@
 # Validation, Activation Demo, Limitations & Final Report
 
+> **Historical record of v1.0.0. It is not validation of the present version.** Version 1.2.0 (2026-12-29) corrected wording only. No behavioural evaluation run has been recorded for any version. Statements below about V1–V6 only, `rev10`, the Stage records, `./mvnw`, layout editing, the file inventory and the place of the agents no longer apply.
+
 Skill: `perfeccity-app-engineering` v1.0.0. Built against repo `wallcraft-os` at branch `wp-1-placement-immutability`, commit `52a31e956d5ba226437ccf21dd5ddabbd72099d8`.
 
 ---

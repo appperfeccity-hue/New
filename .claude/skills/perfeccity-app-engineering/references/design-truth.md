@@ -10,8 +10,8 @@ Reusable Design Template; Design Composition; Wall and Layout structure; Zone de
 
 ## Authoritative rules
 
-- `docs/contracts/design-placement-rules-stage-3a-supplement.md` and `docs/decisions/stage-3a-placement-rules-by-role-decision-record.md` — placement rules by product role.
-- Reference BOM rules: `docs/contracts/bom-placement-consistency-stage-3b-supplement.md`, `docs/decisions/stage-3b-bom-placement-rule-a-decision-record.md` (see also `bom-and-tps.md`).
+- `docs/decisions/engineering-decisions.md` (OD-Q33, OD-C12) — panel limits per zone and layout, trims and connectors, BOM lines.
+- `docs/implementation/` steps 1, 2, 3A and 3B — publication, Product Role, design facts, and furniture on the wall.
 
 ## Placements are authored here — and become immutable downstream
 

@@ -10,17 +10,17 @@ Product Master; SKU identity; product specifications; physical dimensions and ge
 
 ## Canonical Product Role & classification — the independence rule
 
-Authoritative contract: `docs/contracts/g2-amendment-primary-product-role-v1.0-rev10.md` (confirm rev10 is still live before citing); related: `docs/decisions/stage-1-product-truth-classification-decision-record.md`, `docs/decisions/stage-2-product-role-decision-record.md`, `docs/decisions/adr-ab-01-product-role-lock.md`.
+Sources: `docs/implementation/step-2-product-facts.md`, `docs/decisions/adr-ab-01-product-role-lock.md`, `docs/decisions/engineering-decisions.md` (OD-C12).
 
 Rules you must enforce:
 
-- The Product Role (e.g. `PANEL` / `SUPPORTING_PRODUCT`) and BOM classification are defined by rev10 as **explicit, persisted Product Truth attributes**. **At the current commit (`ba49f66`) they are contract-approved but NOT implemented and NOT AUTHORIZED** (rev10 "Implementation status: NOT AUTHORIZED", line 14; the AB-01 role lock is "not yet implemented", stage-3c Q-S3-13a). The rules below govern *if/when* implementation is separately authorized.
-- They are **never derived or inferred** from family, category, profile, variant, name, installation-product flag, visibility, or naming. (Stage 1: the independent product-classification attributes.)
+- Admin records the Product Role (`PANEL` or `SUPPORTING_PRODUCT`) and the BOM classification as **explicit, persisted Product Truth attributes**. Implemented and merged since migration V8. A product with no role is refused as a PRIMARY placement or BOM line.
+- They are **never derived or inferred** from family, category, profile, variant, name, installation-product flag, visibility, or naming.
 - **Consistency checks may reject an invalid combination; they must never fill in or change another attribute.** A cross-attribute *constraint* (e.g. "this role requires that classification") is permitted and is **not** inference — it rejects, it does not backfill. Do not confuse "attributes are independent" with "attributes may not constrain each other."
 - Do not place a role column in BOM tables. Role lives in the Product schema. Consumers read it read-only.
-- Respect the product-role **lock** behavior defined in `adr-ab-01-product-role-lock.md` and the governing contract (role immutability conditions, e.g. at/after publication). Read the live contract for exact trigger and scope before changing anything.
+- Respect the product-role **lock**: publishing a design permanently locks the role of every product it uses as PRIMARY, even if the design is later withdrawn. The service and the database both refuse a later change.
 
-> When asked to implement or change role/classification logic, read the live contract first. If the contract is at a revision whose implementation is **not yet authorized**, specify and escalate; do not implement on your own authority.
+> When asked to change role or classification logic, read the sources above first. If the change is not covered by an approval, specify it and escalate. Do not implement it on your own authority.
 
 ## Hard "do not" list
 
